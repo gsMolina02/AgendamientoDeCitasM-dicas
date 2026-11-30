@@ -20,7 +20,11 @@ async function main() {
       estado: 'activa',
     },
   });
-  console.log(creado ? `Administrador creado: ${admin.email}` : `El administrador ya existe: ${admin.email}`);
+  if (!creado) {
+    // Mantiene la contraseña del administrador sincronizada con el .env.
+    await admin.update({ passwordHash: await hashPassword(password), estado: 'activa' });
+  }
+  console.log(`${creado ? 'Administrador creado' : 'Administrador actualizado'}: ${admin.email}`);
   await sequelize.close();
 }
 

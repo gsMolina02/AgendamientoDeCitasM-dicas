@@ -58,6 +58,36 @@ export const resumen = {
   canceladas: 7,
 };
 
+// Serie diaria de los últimos 90 días (determinista para que no cambie al recargar).
+function generarSerie(dias = 90) {
+  let semilla = 7;
+  const azar = () => {
+    semilla = (semilla * 16807) % 2147483647;
+    return semilla / 2147483647;
+  };
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+  return Array.from({ length: dias }, (_, i) => {
+    const fecha = new Date(hoy);
+    fecha.setDate(hoy.getDate() - (dias - 1 - i));
+    const dia = fecha.getDay();
+    const base = dia === 0 ? 2 : dia === 6 ? 6 : 10 + Math.round(i / 15);
+    const agendadas = Math.max(0, Math.round(base + Math.sin(i / 4) * 2 + azar() * 4));
+    const canceladas = Math.round(agendadas * (0.05 + azar() * 0.12));
+    return { fecha, agendadas, canceladas };
+  });
+}
+
+export const citasPorDia = generarSerie();
+
+export const proximasCitas = [
+  { hora: '16:00', paciente: 'Ana Lucía Pérez Gómez', medico: 'Dra. Patricia Benítez', modalidad: 'Presencial', estado: 'Confirmada' },
+  { hora: '16:30', paciente: 'Sofía Herrera Paz', medico: 'Dra. Patricia Benítez', modalidad: 'Virtual', estado: 'Confirmada' },
+  { hora: '17:00', paciente: 'Martín Andrade Silva', medico: 'Dr. Roberto Salazar', modalidad: 'Presencial', estado: 'Agendada' },
+  { hora: '17:20', paciente: 'Valeria Núñez Rosero', medico: 'Dr. Roberto Salazar', modalidad: 'Virtual', estado: 'Agendada' },
+  { hora: '18:00', paciente: 'Diego Espinoza León', medico: 'Dra. Patricia Benítez', modalidad: 'Presencial', estado: 'Agendada' },
+];
+
 // Variación respecto a la semana anterior (para las tarjetas del inicio).
 export const variaciones = {
   pacientes: '+12%',

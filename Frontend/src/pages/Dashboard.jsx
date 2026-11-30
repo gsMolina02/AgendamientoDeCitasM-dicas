@@ -1,27 +1,17 @@
 import { useAuth } from '../context/AuthContext';
+import Layout from '../components/Layout';
 
-const TITULOS = { paciente: 'Panel del paciente', medico: 'Panel del médico', admin: 'Panel de administración' };
+const TITULOS = { paciente: 'Panel del paciente', medico: 'Panel del médico' };
 
-// Panel principal según el rol (RF-008 paso 4). Los módulos de cada rol se agregarán aquí.
+// Panel provisional para paciente y médico. Sus módulos se agregarán aquí.
 export default function Dashboard() {
-  const { usuario, cerrarSesion } = useAuth();
+  const { usuario } = useAuth();
 
   return (
-    <div className="contenedor">
-      <header className="barra">
-        <strong>CitasMed</strong>
-        <span>
-          {usuario.nombres} ({usuario.rol})
-          <button className="secundario" onClick={cerrarSesion}>
-            Cerrar sesión
-          </button>
-        </span>
-      </header>
-      <main>
-        <h1>{TITULOS[usuario.rol]}</h1>
-        <p>Bienvenido/a, {usuario.nombres}.</p>
-        <p className="ayuda">Los módulos de este panel están en construcción.</p>
-      </main>
-    </div>
+    <Layout enlaces={[{ to: '/', label: 'Inicio', icono: '🏠', end: true }]}>
+      <h1>{TITULOS[usuario.rol]}</h1>
+      <p>Bienvenido/a, {usuario.nombres}.</p>
+      <p className="ayuda">Los módulos de este panel están en construcción.</p>
+    </Layout>
   );
 }

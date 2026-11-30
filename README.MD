@@ -63,15 +63,20 @@ Para devolver errores: `throw new HttpError(400, 'mensaje', { campo: 'detalle' }
 | RF-003 | Auto-registro de médico (con licencia adjunta) | ⏳ Pendiente |
 | RF-004 | Calendario laboral del médico | ⏳ Pendiente |
 | RF-005 | Registrar asistencia (Atendida / Inasistencia) | ⏳ Pendiente |
-| RF-006 | Aprobación de médicos por el administrador | ⏳ Pendiente |
+| RF-006 | Aprobación de médicos por el administrador | 🎨 Interfaz lista con datos de ejemplo (falta API) |
 | RF-007 | Reportes estadísticos | ⏳ Pendiente |
 | RF-009 | Cancelar cita | ⏳ Pendiente |
 | RF-010 | Notificaciones y recordatorio 24 h | ⏳ Pendiente (base de correo lista en `email.service.js`) |
 | RF-011 | Re-agendar con agente de IA | ⏳ Pendiente |
-| RF-012 | Parámetros del agente de IA | ⏳ Pendiente |
-| RF-013 | Baja lógica de cuentas | ⏳ Pendiente (el middleware ya revoca sesiones de cuentas inactivas) |
+| RF-012 | Parámetros del agente de IA | 🎨 Interfaz lista con datos de ejemplo (falta API) |
+| RF-013 | Baja lógica de cuentas | 🎨 Interfaz lista con datos de ejemplo (falta API; el middleware ya revoca sesiones) |
 | RF-014 | Recuperación de contraseña | ⏳ Pendiente |
 | RF-015 | Bloqueo preventivo de turnos | ⏳ Pendiente |
+
+## Panel de administración (frontend)
+Las pantallas de `Frontend/src/pages/admin/` usan datos de ejemplo de `Frontend/src/data/demoAdmin.js`.
+Para conectarlas al backend, reemplazar esos datos por llamadas con `api()` de `src/api/client.js`.
+El componente `Layout` (barra superior + menú lateral) se puede reutilizar para los paneles de paciente y médico.
 
 ## Flujo de trabajo con Git
 - Trabajar en la rama `Desarrollo` (o en ramas `feature/<rf>` que salen de ella).

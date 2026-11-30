@@ -1,10 +1,14 @@
 import { useState } from 'react';
+import { Cabecera } from '../../components/Layout';
 import Modal from '../../components/Modal';
+import Avatar from '../../components/Avatar';
+import Icono from '../../components/Icono';
 import { solicitudesMedicos } from '../../data/demoAdmin';
+import { fecha } from '../../utils/formato';
 
 const TIPOS_RECHAZO = {
-  documento: 'Documento ilegible o con fallas de formato (puede reenviarlo)',
-  fraude: 'Intento de fraude o datos no oficiales (bloqueo definitivo)',
+  documento: ['Documento ilegible o con errores', 'El médico podrá reenviar la licencia.'],
+  fraude: ['Información falsa o no oficial', 'Rechazo definitivo: se bloquean la cédula y el correo.'],
 };
 
 // RF-006: revisión de solicitudes de registro de médicos.
@@ -23,85 +27,88 @@ export default function Solicitudes() {
     setTipoRechazo('documento');
   }
 
-  function quitar(id, texto) {
+  function resolver(id, texto) {
     setLista((l) => l.filter((s) => s.id !== id));
     setAviso(texto);
     cerrar();
   }
 
-  const aprobar = (s) => quitar(s.id, `Cuenta de ${s.nombres} aprobada. Se notificó al médico por correo.`);
-
   function rechazar(e) {
     e.preventDefault();
-    quitar(
+    resolver(
       seleccionada.id,
       tipoRechazo === 'fraude'
-        ? `Solicitud de ${seleccionada.nombres} rechazada definitivamente. Cédula y correo bloqueados.`
-        : `Solicitud de ${seleccionada.nombres} rechazada. Se pidió reenviar la documentación.`
+        ? `Se rechazó definitivamente la solicitud de ${seleccionada.nombres}.`
+        : `Se solicitó a ${seleccionada.nombres} reenviar su documentación.`
     );
   }
 
   return (
     <>
-      <div className="encabezado">
-        <div>
-          <h1>Solicitudes de médicos</h1>
-          <p className="ayuda">Revise la licencia profesional antes de aprobar la cuenta</p>
-        </div>
-        <span className="contador">{lista.length} pendientes</span>
-      </div>
+      <Cabecera titulo="Solicitudes de médicos" subtitulo="Verifique los datos y la licencia profesional antes de habilitar la cuenta.">
+        <span className="pildora">{lista.length} pendientes</span>
+      </Cabecera>
 
       {aviso && (
-        <p className="alerta ok" role="status">
-          {aviso}
-        </p>
-      )}
-
-      {lista.length === 0 ? (
-        <div className="caja vacio">No hay solicitudes pendientes 🎉</div>
-      ) : (
-        <div className="caja sin-relleno tabla-scroll">
-          <table className="tabla">
-            <thead>
-              <tr>
-                <th>Médico</th>
-                <th>Cédula</th>
-                <th>Consultorio</th>
-                <th>Modalidad</th>
-                <th>Fecha</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {lista.map((s) => (
-                <tr key={s.id}>
-                  <td>
-                    <strong>{s.nombres}</strong>
-                    <div className="ayuda">{s.email}</div>
-                  </td>
-                  <td>{s.cedula}</td>
-                  <td>{s.consultorio}</td>
-                  <td>{s.modalidad}</td>
-                  <td>{s.fechaSolicitud}</td>
-                  <td className="acciones">
-                    <button className="pequeno" onClick={() => setSeleccionada(s)}>
-                      Revisar
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="alerta ok" role="status">
+          <Icono nombre="check" /> {aviso}
         </div>
       )}
 
+      <div className="caja sin-relleno">
+        {lista.length === 0 ? (
+          <div className="estado-vacio">
+            <Icono nombre="vacio" tamano={32} />
+            <strong>Sin solicitudes pendientes</strong>
+            <span>Las nuevas solicitudes de registro aparecerán aquí.</span>
+          </div>
+        ) : (
+          <div className="tabla-scroll">
+            <table className="tabla">
+              <thead>
+                <tr>
+                  <th>Médico</th>
+                  <th>Cédula</th>
+                  <th>Consultorio</th>
+                  <th>Modalidad</th>
+                  <th>Recibida</th>
+                  <th aria-label="Acciones" />
+                </tr>
+              </thead>
+              <tbody>
+                {lista.map((s) => (
+                  <tr key={s.id}>
+                    <td>
+                      <div className="celda-persona">
+                        <Avatar nombre={s.nombres} />
+                        <div>
+                          <strong>{s.nombres}</strong>
+                          <span>{s.email}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="mono">{s.cedula}</td>
+                    <td>{s.consultorio}</td>
+                    <td>{s.modalidad}</td>
+                    <td className="texto-suave">{fecha(s.fechaSolicitud)}</td>
+                    <td className="acciones">
+                      <button className="boton-secundario pequeno" onClick={() => setSeleccionada(s)}>
+                        Revisar
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
       {seleccionada && (
-        <Modal titulo="Revisar solicitud" onCerrar={cerrar}>
+        <Modal titulo={seleccionada.nombres} subtitulo={`Solicitud recibida el ${fecha(seleccionada.fechaSolicitud)}`} onCerrar={cerrar}>
           <dl className="detalle">
-            <dt>Nombres</dt>
-            <dd>{seleccionada.nombres}</dd>
             <dt>Cédula</dt>
-            <dd>{seleccionada.cedula}</dd>
+            <dd className="mono">{seleccionada.cedula}</dd>
             <dt>Correo</dt>
             <dd>{seleccionada.email}</dd>
             <dt>Teléfono</dt>
@@ -112,45 +119,56 @@ export default function Solicitudes() {
             <dd>{seleccionada.direccion}</dd>
             <dt>Modalidad</dt>
             <dd>{seleccionada.modalidad}</dd>
-            <dt>Licencia</dt>
-            <dd>
-              <span className="archivo">📎 {seleccionada.licencia}</span>
-            </dd>
           </dl>
+
+          <div className="adjunto">
+            <span className="adjunto-icono">
+              <Icono nombre="clip" />
+            </span>
+            <div>
+              <strong>{seleccionada.licencia}</strong>
+              <span>Licencia profesional</span>
+            </div>
+            <button type="button" className="boton-secundario pequeno">
+              Ver documento
+            </button>
+          </div>
 
           {!rechazando ? (
             <div className="botones">
-              <button className="peligro-borde" onClick={() => setRechazando(true)}>
+              <button className="boton-peligro-borde" onClick={() => setRechazando(true)}>
                 Rechazar
               </button>
-              <button onClick={() => aprobar(seleccionada)}>Aprobar cuenta</button>
+              <button
+                className="boton-primario"
+                onClick={() => resolver(seleccionada.id, `La cuenta de ${seleccionada.nombres} fue aprobada y se le notificó por correo.`)}
+              >
+                Aprobar cuenta
+              </button>
             </div>
           ) : (
-            <form onSubmit={rechazar}>
+            <form onSubmit={rechazar} className="formulario-rechazo">
               <fieldset className="opciones">
-                <legend>Tipo de rechazo</legend>
-                {Object.entries(TIPOS_RECHAZO).map(([valor, texto]) => (
-                  <label key={valor}>
-                    <input
-                      type="radio"
-                      name="tipo"
-                      value={valor}
-                      checked={tipoRechazo === valor}
-                      onChange={() => setTipoRechazo(valor)}
-                    />
-                    {texto}
+                <legend>Motivo del rechazo</legend>
+                {Object.entries(TIPOS_RECHAZO).map(([valor, [titulo, desc]]) => (
+                  <label key={valor} className={`opcion ${tipoRechazo === valor ? 'seleccionada' : ''}`}>
+                    <input type="radio" name="tipo" checked={tipoRechazo === valor} onChange={() => setTipoRechazo(valor)} />
+                    <div>
+                      <strong>{titulo}</strong>
+                      <span>{desc}</span>
+                    </div>
                   </label>
                 ))}
               </fieldset>
               <label className="campo">
-                <span>Motivo (se enviará al médico)</span>
+                <span>Observación para el médico</span>
                 <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} required />
               </label>
               <div className="botones">
-                <button type="button" className="secundario" onClick={() => setRechazando(false)}>
+                <button type="button" className="boton-secundario" onClick={() => setRechazando(false)}>
                   Volver
                 </button>
-                <button className="peligro">Confirmar rechazo</button>
+                <button className="boton-peligro">Confirmar rechazo</button>
               </div>
             </form>
           )}

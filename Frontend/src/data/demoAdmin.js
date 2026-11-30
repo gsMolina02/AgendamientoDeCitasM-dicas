@@ -58,12 +58,19 @@ export const resumen = {
   canceladas: 7,
 };
 
+// Variación respecto a la semana anterior (para las tarjetas del inicio).
+export const variaciones = {
+  pacientes: '+12%',
+  medicos: '+1',
+  citasHoy: '+3',
+};
+
 export const actividadReciente = [
-  { hora: '15:10', texto: 'Nueva solicitud de registro: Jorge Luis Paredes Ruiz (médico)' },
-  { hora: '14:42', texto: 'Ana Lucía Pérez agendó una cita con Dra. Patricia Benítez' },
-  { hora: '13:05', texto: 'Sofía Herrera re-agendó su cita mediante el agente de IA' },
-  { hora: '11:30', texto: 'Luis Miguel Torres canceló su cita del 02/12' },
-  { hora: '09:15', texto: 'Gabriela Ortiz Vera se registró (pendiente de verificar correo)' },
+  { hora: '15:10', tipo: 'solicitud', actor: 'Jorge Luis Paredes Ruiz', texto: 'envió una solicitud de registro como médico' },
+  { hora: '14:42', tipo: 'cita', actor: 'Ana Lucía Pérez', texto: 'agendó una cita con Dra. Patricia Benítez' },
+  { hora: '13:05', tipo: 'agente', actor: 'Sofía Herrera', texto: 're-agendó su cita mediante el asistente virtual' },
+  { hora: '11:30', tipo: 'cancelacion', actor: 'Luis Miguel Torres', texto: 'canceló su cita del 2 de diciembre' },
+  { hora: '09:15', tipo: 'registro', actor: 'Gabriela Ortiz Vera', texto: 'creó una cuenta (pendiente de verificación)' },
 ];
 
 export const configAgente = {

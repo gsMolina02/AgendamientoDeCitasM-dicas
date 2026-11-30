@@ -1,35 +1,58 @@
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import Icono, { Logo } from './Icono';
+import Avatar from './Avatar';
+import { ROLES } from '../utils/formato';
 
-// Estructura común de los paneles: barra superior + menú lateral.
-// enlaces: [{ to: '/admin', label: 'Inicio', end: true }, ...]
-export default function Layout({ enlaces, children }) {
+// Estructura común de los paneles: menú lateral + contenido.
+// enlaces: [{ to: '/admin', label: 'Inicio', icono: 'inicio', end: true }, ...]
+export default function Layout({ seccion = 'Menú', enlaces, children }) {
   const { usuario, cerrarSesion } = useAuth();
 
   return (
-    <div className="panel">
-      <header className="barra">
-        <strong className="marca">CitasMed</strong>
-        <span className="usuario-barra">
-          <span className="avatar">{usuario.nombres.charAt(0)}</span>
-          <span className="solo-escritorio">
-            {usuario.nombres} <small>({usuario.rol})</small>
-          </span>
-          <button className="secundario" onClick={cerrarSesion}>
-            Cerrar sesión
-          </button>
-        </span>
-      </header>
-      <div className="panel-cuerpo">
-        <nav className="menu-lateral">
+    <div className="app">
+      <aside className="sidebar">
+        <div className="sidebar-marca">
+          <Logo tamano={30} />
+          <span>CitasMed</span>
+        </div>
+
+        <span className="sidebar-seccion">{seccion}</span>
+        <nav className="sidebar-nav">
           {enlaces.map((e) => (
             <NavLink key={e.to} to={e.to} end={e.end}>
-              <span aria-hidden="true">{e.icono}</span> {e.label}
+              <Icono nombre={e.icono} />
+              <span>{e.label}</span>
+              {e.contador > 0 && <span className="nav-contador">{e.contador}</span>}
             </NavLink>
           ))}
         </nav>
-        <main className="panel-contenido">{children}</main>
-      </div>
+
+        <div className="sidebar-usuario">
+          <Avatar nombre={usuario.nombres} tamano="sm" />
+          <div className="sidebar-usuario-texto">
+            <strong>{usuario.nombres}</strong>
+            <span>{ROLES[usuario.rol]}</span>
+          </div>
+          <button className="boton-icono" onClick={cerrarSesion} title="Cerrar sesión" aria-label="Cerrar sesión">
+            <Icono nombre="salir" />
+          </button>
+        </div>
+      </aside>
+
+      <main className="contenido">{children}</main>
     </div>
+  );
+}
+
+export function Cabecera({ titulo, subtitulo, children }) {
+  return (
+    <header className="cabecera">
+      <div>
+        <h1>{titulo}</h1>
+        {subtitulo && <p>{subtitulo}</p>}
+      </div>
+      {children && <div className="cabecera-acciones">{children}</div>}
+    </header>
   );
 }

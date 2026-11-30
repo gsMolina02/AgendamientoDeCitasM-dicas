@@ -1,17 +1,24 @@
 import { useAuth } from '../context/AuthContext';
-import Layout from '../components/Layout';
+import Layout, { Cabecera } from '../components/Layout';
+import Icono from '../components/Icono';
 
-const TITULOS = { paciente: 'Panel del paciente', medico: 'Panel del médico' };
+const SECCION = { paciente: 'Paciente', medico: 'Consultorio' };
 
 // Panel provisional para paciente y médico. Sus módulos se agregarán aquí.
 export default function Dashboard() {
   const { usuario } = useAuth();
+  const nombre = usuario.nombres.split(' ')[0];
 
   return (
-    <Layout enlaces={[{ to: '/', label: 'Inicio', icono: '🏠', end: true }]}>
-      <h1>{TITULOS[usuario.rol]}</h1>
-      <p>Bienvenido/a, {usuario.nombres}.</p>
-      <p className="ayuda">Los módulos de este panel están en construcción.</p>
+    <Layout seccion={SECCION[usuario.rol]} enlaces={[{ to: '/', label: 'Inicio', icono: 'inicio', end: true }]}>
+      <Cabecera titulo={`Hola, ${nombre}`} subtitulo="Este es su panel principal." />
+      <div className="caja">
+        <div className="estado-vacio">
+          <Icono nombre="calendario" tamano={32} />
+          <strong>Aún no hay información para mostrar</strong>
+          <span>Sus citas y su agenda aparecerán aquí.</span>
+        </div>
+      </div>
     </Layout>
   );
 }

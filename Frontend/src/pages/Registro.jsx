@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
+import AuthLayout from '../components/AuthLayout';
 import Campo from '../components/Campo';
+import Icono from '../components/Icono';
 
 const INICIAL = {
   nombres: '',
@@ -49,26 +51,34 @@ export default function Registro() {
   );
 
   return (
-    <div className="tarjeta ancha">
-      <h1>Registro de paciente</h1>
+    <AuthLayout ancho titulo="Crear cuenta de paciente" subtitulo="Complete sus datos. Le enviaremos un código para verificar su correo.">
       <form onSubmit={enviar} className="rejilla">
-        {campo('nombres', 'Nombres completos')}
-        {campo('fechaNacimiento', 'Fecha de nacimiento', { type: 'date' })}
+        <h3 className="grupo-titulo completa">Datos personales</h3>
+        {campo('nombres', 'Nombres completos', { autoComplete: 'name' })}
         {campo('cedula', 'Cédula de identidad', { inputMode: 'numeric', maxLength: 10 })}
-        {campo('telefono', 'Número de teléfono', { inputMode: 'tel', maxLength: 10 })}
-        {campo('email', 'Correo electrónico', { type: 'email' })}
-        {campo('direccion', 'Dirección')}
-        {campo('password', 'Contraseña', { type: 'password', minLength: 8, maxLength: 16 })}
-        {campo('confirmarPassword', 'Confirmar contraseña', { type: 'password', maxLength: 16 })}
-        <p className="ayuda completa">La contraseña debe tener entre 8 y 16 caracteres e incluir un carácter especial.</p>
-        {error && <p className="alerta error completa">{error}</p>}
-        <button className="completa" disabled={enviando}>
-          {enviando ? 'Registrando...' : 'Crear cuenta'}
+        {campo('fechaNacimiento', 'Fecha de nacimiento', { type: 'date' })}
+        {campo('telefono', 'Teléfono', { inputMode: 'tel', maxLength: 10, autoComplete: 'tel' })}
+        <div className="completa">{campo('direccion', 'Dirección', { autoComplete: 'street-address' })}</div>
+
+        <h3 className="grupo-titulo completa">Datos de acceso</h3>
+        <div className="completa">{campo('email', 'Correo electrónico', { type: 'email', autoComplete: 'email' })}</div>
+        {campo('password', 'Contraseña', { type: 'password', minLength: 8, maxLength: 16, autoComplete: 'new-password' })}
+        {campo('confirmarPassword', 'Confirmar contraseña', { type: 'password', maxLength: 16, autoComplete: 'new-password' })}
+        <p className="ayuda completa">Entre 8 y 16 caracteres, con al menos un carácter especial (por ejemplo: # $ @ !).</p>
+
+        {error && (
+          <div className="alerta error completa">
+            <Icono nombre="alerta" />
+            <span>{error}</span>
+          </div>
+        )}
+        <button className="boton-primario bloque completa" disabled={enviando}>
+          {enviando ? 'Creando cuenta…' : 'Crear cuenta'}
         </button>
       </form>
-      <p className="pie">
-        ¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link>
+      <p className="auth-pie">
+        ¿Ya tiene una cuenta? <Link to="/login">Iniciar sesión</Link>
       </p>
-    </div>
+    </AuthLayout>
   );
 }

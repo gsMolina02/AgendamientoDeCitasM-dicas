@@ -4,18 +4,18 @@ import AdminInicio from './AdminInicio';
 import Solicitudes from './Solicitudes';
 import Usuarios from './Usuarios';
 import AgenteIA from './AgenteIA';
+import { solicitudesMedicos } from '../../data/demoAdmin';
 
 const ENLACES = [
-  { to: '/admin', label: 'Inicio', icono: '🏠', end: true },
-  { to: '/admin/solicitudes', label: 'Solicitudes médicos', icono: '📄' },
-  { to: '/admin/usuarios', label: 'Usuarios', icono: '👥' },
-  { to: '/admin/agente', label: 'Agente de IA', icono: '🤖' },
+  { to: '/admin', label: 'Resumen', icono: 'inicio', end: true },
+  { to: '/admin/solicitudes', label: 'Solicitudes', icono: 'documento', contador: solicitudesMedicos.length },
+  { to: '/admin/usuarios', label: 'Usuarios', icono: 'usuarios' },
+  { to: '/admin/agente', label: 'Asistente virtual', icono: 'agente' },
 ];
 
 export default function AdminPanel() {
   return (
-    <Layout enlaces={ENLACES}>
-      <p className="aviso-demo">Vista de demostración: los datos son de ejemplo y aún no se guardan en la base de datos.</p>
+    <Layout seccion="Administración" enlaces={ENLACES}>
       <Routes>
         <Route index element={<AdminInicio />} />
         <Route path="solicitudes" element={<Solicitudes />} />

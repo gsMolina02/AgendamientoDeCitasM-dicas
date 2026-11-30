@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
+import AuthLayout from '../components/AuthLayout';
 import Campo from '../components/Campo';
+import Icono from '../components/Icono';
 
 // RF-001 pasos 9-10: confirmación de la cuenta con el código enviado por correo.
 export default function Verificar() {
@@ -19,8 +21,7 @@ export default function Verificar() {
     setError(null);
     setInfo(null);
     try {
-      const d = await api('/auth/verificar', { method: 'POST', body: { email, codigo } });
-      setInfo(d.mensaje);
+      await api('/auth/verificar', { method: 'POST', body: { email, codigo } });
       setActivada(true);
     } catch (err) {
       setError(err.message);
@@ -41,39 +42,52 @@ export default function Verificar() {
 
   if (activada) {
     return (
-      <div className="tarjeta">
-        <h1>¡Cuenta activada!</h1>
-        <p className="alerta ok">{info}</p>
-        <Link className="boton" to="/login">
+      <AuthLayout titulo="Cuenta verificada" subtitulo="Su cuenta está activa. Ya puede iniciar sesión.">
+        <div className="exito-icono">
+          <Icono nombre="check" tamano={28} />
+        </div>
+        <Link className="boton-primario bloque" to="/login">
           Ir a iniciar sesión
         </Link>
-      </div>
+      </AuthLayout>
     );
   }
 
   return (
-    <div className="tarjeta">
-      <h1>Verificar cuenta</h1>
-      {info && <p className="alerta ok">{info}</p>}
+    <AuthLayout titulo="Verifique su correo" subtitulo="Ingrese el código de 6 dígitos que enviamos a su correo electrónico.">
+      {info && (
+        <div className="alerta info">
+          <Icono nombre="check" />
+          <span>{info}</span>
+        </div>
+      )}
       <form onSubmit={verificar}>
         <Campo label="Correo electrónico" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         <Campo
-          label="Código de activación (6 dígitos)"
+          label="Código de verificación"
+          className="codigo"
           value={codigo}
           onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))}
           inputMode="numeric"
+          autoComplete="one-time-code"
+          placeholder="000000"
           maxLength={6}
           required
         />
-        {error && <p className="alerta error">{error}</p>}
-        <button>Activar cuenta</button>
+        {error && (
+          <div className="alerta error">
+            <Icono nombre="alerta" />
+            <span>{error}</span>
+          </div>
+        )}
+        <button className="boton-primario bloque">Verificar cuenta</button>
       </form>
-      <p className="pie">
-        {expirado ? '¿Tu código expiró? ' : '¿No recibiste el código? '}
-        <button type="button" className="enlace" onClick={reenviar} disabled={!email}>
+      <p className="auth-pie">
+        {expirado ? '¿Su código expiró? ' : '¿No recibió el código? '}
+        <button type="button" className="boton-enlace" onClick={reenviar} disabled={!email}>
           Reenviar código
         </button>
       </p>
-    </div>
+    </AuthLayout>
   );
 }

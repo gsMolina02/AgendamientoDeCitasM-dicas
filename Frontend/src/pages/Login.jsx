@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import AuthLayout from '../components/AuthLayout';
 import Campo from '../components/Campo';
+import Icono from '../components/Icono';
 
 // RF-008: Autenticación e inicio de sesión.
 export default function Login() {
@@ -31,22 +33,48 @@ export default function Login() {
   }
 
   return (
-    <div className="tarjeta">
-      <h1>Iniciar sesión</h1>
+    <AuthLayout titulo="Iniciar sesión" subtitulo="Ingrese sus credenciales para acceder a su cuenta.">
       <form onSubmit={enviar}>
-        <Campo label="Correo electrónico" name="email" type="email" value={form.email} onChange={cambiar} required />
-        <Campo label="Contraseña" name="password" type="password" value={form.password} onChange={cambiar} required />
-        {error && <p className="alerta error">{error}</p>}
-        {pendienteVerificar && (
-          <p>
-            <Link to={`/verificar?email=${encodeURIComponent(form.email)}`}>Ingresar código de activación</Link>
-          </p>
+        <Campo
+          label="Correo electrónico"
+          name="email"
+          type="email"
+          autoComplete="email"
+          placeholder="nombre@correo.com"
+          value={form.email}
+          onChange={cambiar}
+          required
+        />
+        <Campo
+          label="Contraseña"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          value={form.password}
+          onChange={cambiar}
+          required
+        />
+        {error && (
+          <div className="alerta error">
+            <Icono nombre="alerta" />
+            <span>
+              {error}
+              {pendienteVerificar && (
+                <>
+                  {' '}
+                  <Link to={`/verificar?email=${encodeURIComponent(form.email)}`}>Ingresar código</Link>
+                </>
+              )}
+            </span>
+          </div>
         )}
-        <button disabled={enviando}>{enviando ? 'Ingresando...' : 'Ingresar'}</button>
+        <button className="boton-primario bloque" disabled={enviando}>
+          {enviando ? 'Ingresando…' : 'Ingresar'}
+        </button>
       </form>
-      <p className="pie">
-        ¿No tienes cuenta? <Link to="/registro">Regístrate como paciente</Link>
+      <p className="auth-pie">
+        ¿No tiene una cuenta? <Link to="/registro">Regístrese como paciente</Link>
       </p>
-    </div>
+    </AuthLayout>
   );
 }

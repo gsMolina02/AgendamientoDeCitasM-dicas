@@ -5,10 +5,15 @@ const TEXTOS = {
   rechazada: 'Rechazada',
   paciente: 'Paciente',
   medico: 'Médico',
-  admin: 'Admin',
+  admin: 'Administrador',
 };
 
-// Pastilla de color para estados y roles.
+// Indicador de estado o rol.
 export default function Etiqueta({ valor }) {
-  return <span className={`etiqueta etiqueta-${valor}`}>{TEXTOS[valor] || valor}</span>;
+  return (
+    <span className={`etiqueta etiqueta-${valor}`}>
+      <span className="etiqueta-punto" />
+      {TEXTOS[valor] || valor}
+    </span>
+  );
 }

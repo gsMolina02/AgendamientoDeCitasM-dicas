@@ -1,11 +1,10 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import RutaProtegida from './components/RutaProtegida';
-import Login from './pages/Login';
-import Registro from './pages/Registro';
+import AuthPortal from './pages/AuthPortal';
 import Verificar from './pages/Verificar';
 import Dashboard from './pages/Dashboard';
-import AdminPanel from './pages/admin/AdminPanel';
+import AdminPortal from './pages/admin/AdminPortal';
 
 function SoloInvitado({ children }) {
   const { usuario } = useAuth();
@@ -21,13 +20,22 @@ function Inicio() {
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<SoloInvitado><Login /></SoloInvitado>} />
-      <Route path="/registro" element={<SoloInvitado><Registro /></SoloInvitado>} />
-      <Route path="/verificar" element={<Verificar />} />
-      <Route path="/admin/*" element={<RutaProtegida roles={['admin']}><AdminPanel /></RutaProtegida>} />
-      <Route path="/" element={<RutaProtegida><Inicio /></RutaProtegida>} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
+      <Routes>
+        <Route path="/login" element={<SoloInvitado><AuthPortal initialMode="login" /></SoloInvitado>} />
+        <Route path="/registro" element={<SoloInvitado><AuthPortal initialMode="register" /></SoloInvitado>} />
+        <Route path="/verificar" element={<Verificar />} />
+        <Route
+          path="/admin/*"
+          element={
+            <RutaProtegida roles={['admin']}>
+              <AdminPortal />
+            </RutaProtegida>
+          }
+        />
+        <Route path="/" element={<RutaProtegida><Inicio /></RutaProtegida>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </div>
   );
 }

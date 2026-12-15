@@ -7,6 +7,7 @@ async function iniciar() {
   console.log('Conectado a la base de datos');
   if (env.dbSync) await sequelize.sync({ alter: true });
   app.listen(env.port, () => console.log(`API CitasMed en http://localhost:${env.port}/api`));
+  if (env.tareasActivas) require('./jobs/tareas').iniciarTareas();
 }
 
 iniciar().catch((err) => {

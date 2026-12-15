@@ -243,7 +243,11 @@ async function conversar(paciente, { mensaje, historial }) {
 
 async function bienvenida() {
   const config = await ConfigAgente.obtener();
-  return { activo: config.activo, mensaje: config.activo ? config.mensajeBienvenida : MSG_FALLBACK };
+  return {
+    activo: config.activo,
+    mensaje: config.activo ? config.mensajeBienvenida : MSG_FALLBACK,
+    horasMinimasAntelacion: config.horasMinimasAntelacion,
+  };
 }
 
 module.exports = { conversar, bienvenida, normalizarHistorial, HERRAMIENTAS };

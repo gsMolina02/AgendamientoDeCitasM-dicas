@@ -1,29 +1,40 @@
+const dns = require('dns');
 const nodemailer = require('nodemailer');
 const env = require('../config/env');
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escapar = (s) => String(s).replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
-// Sin SMTP configurado, los correos se muestran en consola (útil en desarrollo).
-const transporter = env.smtp.host
-  ? nodemailer.createTransport({
-      host: env.smtp.host,
+// Nodemailer resuelve el host con consultas DNS directas, que fallan en algunas redes
+// (DNS local, VPN, antivirus). Se resuelve con el resolvedor del sistema y se conecta por IP,
+// manteniendo el nombre real para el certificado TLS.
+let transporter = null;
+async function obtenerTransporter() {
+  if (!transporter) {
+    const { address } = await dns.promises.lookup(env.smtp.host, { family: 4 });
+    transporter = nodemailer.createTransport({
+      host: address,
       port: env.smtp.port,
       secure: env.smtp.port === 465,
       auth: { user: env.smtp.user, pass: env.smtp.pass },
-      connectionTimeout: 5000,
-    })
-  : null;
+      tls: { servername: env.smtp.host },
+      connectionTimeout: 10000,
+    });
+  }
+  return transporter;
+}
 
 async function enviarCorreo({ to, subject, html, text }) {
-  if (!transporter) {
+  // Sin SMTP configurado, los correos se muestran en consola (útil en desarrollo).
+  if (!env.smtp.host) {
     console.log(`\n[CORREO DEV] Para: ${to}\nAsunto: ${subject}\n${text}\n`);
     return { enviado: true, modo: 'consola' };
   }
   try {
-    await transporter.sendMail({ from: env.mailFrom, to, subject, html, text });
+    await (await obtenerTransporter()).sendMail({ from: env.mailFrom, to, subject, html, text });
     return { enviado: true, modo: 'smtp' };
   } catch (err) {
+    transporter = null; // si la IP del servidor cambió, se vuelve a resolver en el siguiente intento
     // RF-010 3.1: un fallo de correo no debe interrumpir el flujo principal.
     console.error('Error enviando correo:', err.message);
     return { enviado: false, error: err.message };
@@ -43,4 +54,4 @@ function enviarCodigoActivacion(usuario, codigo) {
   });
 }
 
-module.exports = { enviarCorreo, enviarCodigoActivacion };
+module.exports = { enviarCorreo, enviarCodigoActivacion, escapar };

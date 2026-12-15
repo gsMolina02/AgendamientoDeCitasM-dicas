@@ -123,3 +123,27 @@ El componente `Layout` (barra superior + menú lateral) se puede reutilizar para
 - Trabajar en la rama `Desarrollo` (o en ramas `feature/<rf>` que salen de ella).
 - Mensajes de commit descriptivos, p. ej. `feat(RF-004): calendario laboral del médico`.
 - No subir el archivo `.env` (ya está en `.gitignore`).
+
+## Integración y entrega continua (CI/CD)
+
+**CI** (`.github/workflows/ci.yml`): se ejecuta en cada push a `Desarrollo`, `Pruebas` y `master`, y en cada pull request hacia `Pruebas` y `master`.
+
+| Job | Qué valida |
+|---|---|
+| `validar-backend` | ESLint, pruebas unitarias (`node --test`) y reporte de cobertura (artefacto `cobertura-backend`). |
+| `validar-frontend` | ESLint y build de Vite (artefacto `frontend-dist`). |
+| `integracion-postgres` | Levanta la API contra un PostgreSQL 17 efímero, ejecuta `npm run seed` y la prueba de humo `npm run test:humo` (login, JWT y roles). Nunca usa Supabase. |
+
+**CD** (`.github/workflows/release.yml`): al subir un tag `vX.Y.Z` creado sobre `master`, repite el CI completo y publica un GitHub Release con `citasmed-frontend-vX.Y.Z.zip`, `citasmed-backend-vX.Y.Z.tar.gz` y sus sumas SHA-256.
+
+Flujo: `Desarrollo` → PR a `Pruebas` → PR a `master` → tag de versión:
+
+```bash
+git checkout master && git pull
+git tag -a v0.1.0 -m "Descripción de la versión"
+git push origin v0.1.0
+```
+
+Para que el frontend publicado apunte a la API real, define la variable de repositorio `VITE_API_URL` (Settings → Secrets and variables → Actions → Variables).
+
+Comandos locales equivalentes: `npm run lint`, `npm test`, `npm run test:cov` (Backend) y `npm run lint`, `npm run build` (Frontend). Para la prueba de humo local contra un PostgreSQL sin SSL usa `DB_SSL=false`.

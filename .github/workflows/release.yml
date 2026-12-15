@@ -1,0 +1,62 @@
+name: CD - Release CitasMed
+# Entrega continua: al subir un tag vX.Y.Z creado sobre master se repite el CI
+# completo y, si pasa, se publica un GitHub Release con los artefactos listos.
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+jobs:
+  ci:
+    name: CI completo
+    uses: ./.github/workflows/ci.yml
+
+  publicar:
+    name: Publicar release
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Descargar codigo del repositorio
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Verificar que el tag pertenece a master
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "::error::El tag $GITHUB_REF_NAME no apunta a un commit de master. Integre primero Desarrollo -> Pruebas -> master."
+            exit 1
+          fi
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            Backend/package-lock.json
+            Frontend/package-lock.json
+      - name: Compilar frontend para produccion
+        working-directory: Frontend
+        env:
+          # Variable del repositorio (Settings > Variables > Actions); sin ella se usa localhost
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+        run: |
+          npm ci
+          npm run build
+      - name: Empaquetar artefactos
+        run: |
+          VERSION="$GITHUB_REF_NAME"
+          mkdir -p release
+          (cd Frontend/dist && zip -qr "../../release/citasmed-frontend-$VERSION.zip" .)
+          tar -czf "release/citasmed-backend-$VERSION.tar.gz" \
+            -C Backend src scripts package.json package-lock.json .env.example
+          (cd release && sha256sum * > SHA256SUMS.txt)
+          ls -la release
+      - name: Crear GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: CitasMed ${{ github.ref_name }}
+          generate_release_notes: true
+          files: release/*

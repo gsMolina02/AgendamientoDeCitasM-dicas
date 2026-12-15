@@ -3,3 +3,7 @@ node_modules/
 *.sqlite
 dist/
 .DS_Store
+lcov.info
+coverage/
+api.log
+release/

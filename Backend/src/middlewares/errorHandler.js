@@ -1,6 +1,5 @@
 const HttpError = require('../utils/httpError');
 
-// eslint-disable-next-line no-unused-vars
 function errorHandler(err, _req, res, _next) {
   if (err instanceof HttpError) {
     return res.status(err.status).json({ error: err.message, detalles: err.detalles });

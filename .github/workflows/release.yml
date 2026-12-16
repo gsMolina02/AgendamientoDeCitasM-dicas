@@ -50,8 +50,13 @@ jobs:
           VERSION="$GITHUB_REF_NAME"
           mkdir -p release
           (cd Frontend/dist && zip -qr "../../release/citasmed-frontend-$VERSION.zip" .)
+          # Backend: los 3 microservicios, el gateway, el codigo comun y los scripts (sin node_modules)
           tar -czf "release/citasmed-backend-$VERSION.tar.gz" \
-            -C Backend src scripts package.json package-lock.json .env.example
+            --exclude=node_modules --exclude=test \
+            -C Backend compartido usuarios citas notificaciones gateway scripts \
+            bd package.json package-lock.json .env.example .dockerignore eslint.config.js
+          # Despliegue con Docker y modelo de la base de datos
+          tar -czf "release/citasmed-despliegue-$VERSION.tar.gz" docker-compose.yml -C Backend bd
           (cd release && sha256sum * > SHA256SUMS.txt)
           ls -la release
       - name: Crear GitHub Release

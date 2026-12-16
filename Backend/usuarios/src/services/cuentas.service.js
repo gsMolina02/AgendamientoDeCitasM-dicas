@@ -1,0 +1,74 @@
+const { Op } = require('sequelize');
+const { sequelize, Persona, Usuario, Rol, Poseer, TokenVerificacion, Paciente, INCLUIR_USUARIO } = require('../models');
+const auth = require('./auth.service');
+
+// Acceso a las cuentas: arma el usuario completo (persona, roles y perfil de médico).
+
+const buscarPorId = (id) => Usuario.findByPk(id, { include: INCLUIR_USUARIO });
+
+const buscarPorCorreo = (correo) => Usuario.findOne({ where: { correo }, include: INCLUIR_USUARIO });
+
+// ¿Ya existe una cuenta con ese correo o una persona con esa cédula?
+async function existeCuenta(correo, cedula) {
+  const [porCorreo, porCedula] = await Promise.all([Usuario.count({ where: { correo } }), Persona.count({ where: { cedula } })]);
+  return porCorreo > 0 || porCedula > 0;
+}
+
+// Crea un token de verificación nuevo e invalida los anteriores que no se usaron.
+async function nuevoToken(usuarioId, transaction) {
+  const { codigo, hash, expira } = auth.generarCodigoActivacion();
+  await TokenVerificacion.update({ usado: true }, { where: { usuarioId, usado: false }, transaction });
+  await TokenVerificacion.create({ usuarioId, codigoHash: hash, fechaExpiracion: expira }, { transaction });
+  return codigo;
+}
+
+/**
+ * RF-001: crea persona, usuario, rol de paciente y token de activación en una sola transacción.
+ * Devuelve el usuario y el código en claro (solo para enviarlo por correo).
+ */
+async function registrarPaciente({ nombres, fechaNacimiento, direccion, cedula, telefono, correo, password }) {
+  const contrasenaHash = await auth.hashPassword(password);
+  return sequelize.transaction(async (transaction) => {
+    const persona = await Persona.create({ nombresCompletos: nombres, fechaNacimiento, cedula, telefono, direccion }, { transaction });
+    const usuario = await Usuario.create({ personaId: persona.id, correo, contrasenaHash, estado: 'pendiente' }, { transaction });
+    const rol = await Rol.porNombre('paciente', transaction);
+    await Poseer.create({ usuarioId: usuario.id, rolId: rol.id }, { transaction });
+    await Paciente.create({ id: usuario.id }, { transaction });
+    const codigo = await nuevoToken(usuario.id, transaction);
+    usuario.persona = persona;
+    return { usuario, codigo };
+  });
+}
+
+// Paciente con cuenta pendiente de verificación, o null.
+async function pacientePendiente(correo) {
+  const usuario = await buscarPorCorreo(correo);
+  return usuario && usuario.estado === 'pendiente' && usuario.rol === 'paciente' ? usuario : null;
+}
+
+// Último token sin usar del usuario.
+const tokenVigente = (usuarioId) =>
+  TokenVerificacion.findOne({ where: { usuarioId, usado: false }, order: [['fechaCreacion', 'DESC']] });
+
+// RF-001 pasos 9-10: marca el token como usado y activa la cuenta.
+function activarCuenta(usuario, token) {
+  return sequelize.transaction(async (transaction) => {
+    await token.update({ usado: true }, { transaction });
+    await usuario.update({ estado: 'activa' }, { transaction });
+  });
+}
+
+// Usuarios por id para la API interna.
+const buscarVarios = (ids) => Usuario.findAll({ where: { id: { [Op.in]: ids } }, include: INCLUIR_USUARIO });
+
+module.exports = {
+  buscarPorId,
+  buscarPorCorreo,
+  buscarVarios,
+  existeCuenta,
+  nuevoToken,
+  registrarPaciente,
+  pacientePendiente,
+  tokenVigente,
+  activarCuenta,
+};

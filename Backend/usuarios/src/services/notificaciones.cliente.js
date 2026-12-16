@@ -1,0 +1,22 @@
+const { crearCliente } = require('@citasmed/compartido');
+
+const notificaciones = crearCliente('notificaciones');
+
+/**
+ * Pide al servicio de Notificaciones (MS3) que envíe el código de activación (RF-001).
+ * Si MS3 no está disponible el registro no falla: el paciente puede pedir que se reenvíe el código.
+ */
+async function enviarCodigoActivacion(usuario, codigo) {
+  try {
+    await notificaciones('/internal/correos/activacion', {
+      method: 'POST',
+      body: { usuarioId: usuario.id, nombres: usuario.nombres, email: usuario.correo, codigo },
+    });
+    return true;
+  } catch (err) {
+    console.error('[usuarios] No se pudo enviar el código de activación:', err.message);
+    return false;
+  }
+}
+
+module.exports = { enviarCodigoActivacion };

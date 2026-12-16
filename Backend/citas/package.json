@@ -1,0 +1,18 @@
+{
+  "name": "@citasmed/citas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MS2 - Citas: calendario del médico, disponibilidad, reservas temporales, citas, agente IA y recordatorios",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon --watch src --watch ../compartido src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "@citasmed/compartido": "1.0.0",
+    "express": "^4.21.1",
+    "sequelize": "^6.37.5"
+  }
+}

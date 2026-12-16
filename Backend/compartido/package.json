@@ -1,0 +1,15 @@
+{
+  "name": "@citasmed/compartido",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Código común de los microservicios de CitasMed: errores, autenticación JWT, base de datos, fechas y comunicación entre servicios",
+  "main": "index.js",
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.23.1",
+    "pg-hstore": "^2.3.4",
+    "sequelize": "^6.37.5"
+  }
+}

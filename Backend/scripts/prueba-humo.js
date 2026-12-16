@@ -1,23 +1,24 @@
-// Prueba de humo de integración: API en ejecución + PostgreSQL real (datos de `npm run seed`).
+// Prueba de humo de integración: gateway + 3 microservicios en ejecución + PostgreSQL real (datos de `npm run seed`).
 // Uso: API_URL=http://localhost:4000/api node scripts/prueba-humo.js
 const API = process.env.API_URL || 'http://localhost:4000/api';
 const ADMIN = { email: process.env.ADMIN_EMAIL || 'admin@citasmed.local', password: process.env.ADMIN_PASSWORD || 'Admin#2026' };
 const MEDICO = { email: 'medico@citasmed.local', password: process.env.MEDICO_DEMO_PASSWORD || 'Medico#2026' };
 
-async function http(metodo, ruta, { body, token } = {}) {
+async function http(metodo, ruta, { body, token, base = API } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(API + ruta, { method: metodo, headers, body: body && JSON.stringify(body) });
+  const res = await fetch(base + ruta, { method: metodo, headers, body: body && JSON.stringify(body) });
   const datos = await res.json().catch(() => null);
   return { estado: res.status, datos };
 }
 
-async function esperarApi(segundos = 60) {
+// Espera a que el gateway y los tres servicios respondan.
+async function esperarApi(segundos = 90) {
   for (let i = 0; i < segundos; i++) {
     try {
       if ((await fetch(`${API}/health`)).ok) return;
     } catch (_e) {
-      // la API todavía no acepta conexiones
+      // el gateway todavía no acepta conexiones
     }
     await new Promise((r) => setTimeout(r, 1000));
   }
@@ -33,7 +34,7 @@ async function caso(id, descripcion, esperado, ejecutar) {
 
 async function main() {
   await esperarApi();
-  await caso('H01', 'GET /health', 200, () => http('GET', '/health'));
+  const salud = await caso('H01', 'GET /health (gateway + 3 servicios)', 200, () => http('GET', '/health'));
   await caso('H02', 'Login con contraseña incorrecta', 401, () =>
     http('POST', '/auth/login', { body: { email: ADMIN.email, password: 'Incorrecta#1' } }));
   await caso('H03', 'Perfil sin token', 401, () => http('GET', '/auth/perfil'));
@@ -43,8 +44,13 @@ async function main() {
   const medico = await caso('H07', 'Login del médico demo', 200, () => http('POST', '/auth/login', { body: MEDICO }));
   await caso('H08', 'Calendario con rol médico', 200, () => http('GET', '/calendario', { token: medico?.token }));
   await caso('H09', 'Listado de médicos autenticado', 200, () => http('GET', '/medicos', { token: admin?.token }));
+  await caso('H10', 'Bitácora de notificaciones (admin)', 200, () => http('GET', '/notificaciones', { token: admin?.token }));
+  await caso('H11', 'Bitácora de notificaciones con rol médico', 403, () => http('GET', '/notificaciones', { token: medico?.token }));
+  await caso('H12', 'Las rutas internas no pasan por el gateway', 404, () =>
+    http('GET', '/internal/usuarios/1', { base: API.replace(/\/api$/, '') }));
 
   console.table(resultados);
+  if (salud?.servicios) console.table(salud.servicios);
   const fallidos = resultados.filter((r) => !r.ok);
   if (fallidos.length) {
     console.error(`${fallidos.length} caso(s) fallaron`);

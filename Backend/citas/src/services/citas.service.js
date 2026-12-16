@@ -3,7 +3,7 @@ const { Op, UniqueConstraintError } = require('sequelize');
 const { HttpError, tiempo } = require('@citasmed/compartido');
 const env = require('../config');
 const { sequelize, Cita, BloqueHorario, AgenteIA, Reagendamiento, CitaCancelada } = require('../models');
-const { modalidadPermitida } = require('../utils/agenda');
+const { modalidadPermitida, validarMotivoCancelacion, validarCancelacion } = require('../utils/agenda');
 const { bloqueEn } = require('./calendario.service');
 const { medicoActivo, citasPublicas } = require('./personas');
 const { notificarCita } = require('./notificaciones.cliente');
@@ -208,6 +208,41 @@ async function reagendarCita(pacienteId, citaId, nuevoInicio, { conversacionId =
   return obtenerCita(citaId);
 }
 
+/**
+ * RF-009: cancela una cita agendada, registra el detalle en cita_cancelada, libera el turno
+ * y avisa a Notificaciones (MS3). Puede cancelarla el paciente o el médico propietario.
+ */
+async function cancelarCita(usuario, citaId, { motivo } = {}) {
+  const id = Number(citaId);
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Identificador de cita inválido');
+
+  const errorMotivo = validarMotivoCancelacion(motivo);
+  if (errorMotivo) throw new HttpError(400, 'Revise los datos de cancelación', { motivo: errorMotivo });
+
+  const motivoLimpio = String(motivo).trim();
+  const where = usuario.rol === 'medico' ? { id, medicoId: usuario.id } : { id, pacienteId: usuario.id };
+
+  await sequelize.transaction(async (transaction) => {
+    const cita = await Cita.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
+    if (!cita) throw new HttpError(404, 'Cita no encontrada');
+
+    const error = validarCancelacion(cita, motivoLimpio);
+    if (error) {
+      throw new HttpError(400, error.mensaje, error.campo ? { [error.campo]: error.mensaje } : undefined);
+    }
+
+    await cita.update({ estado: 'cancelada' }, { transaction });
+    await CitaCancelada.create(
+      { citaId: cita.id, motivo: motivoLimpio, canceladaPor: usuario.rol },
+      { transaction }
+    );
+  });
+
+  const actualizada = await Cita.findByPk(id, { include: conCancelacion });
+  notificarCita(actualizada, 'cancelacion');
+  return (await citasPublicas([actualizada]))[0];
+}
+
 module.exports = {
   crearReserva,
   liberarReserva,
@@ -215,6 +250,7 @@ module.exports = {
   obtenerCita,
   misCitas,
   reagendarCita,
+  cancelarCita,
   limpiarReservasVencidas,
   MSG_OCUPADO,
 };

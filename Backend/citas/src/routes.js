@@ -22,14 +22,13 @@ publicas.post('/citas/reservas', paciente, asyncHandler(ctrl.crearReserva)); // 
 publicas.delete('/citas/reservas/:id', paciente, asyncHandler(ctrl.liberarReserva)); // RF-015
 publicas.post('/citas', paciente, asyncHandler(ctrl.confirmarCita)); // RF-002
 publicas.get('/citas/mias', autenticar, permitirRoles('paciente', 'medico'), asyncHandler(ctrl.misCitas));
+publicas.patch('/citas/:id/cancelar', autenticar, permitirRoles('paciente', 'medico'), asyncHandler(ctrl.cancelarCita)); // RF-009
 
 publicas.get('/agente', paciente, asyncHandler(ctrl.bienvenidaAgente)); // RF-011
 publicas.post('/agente/mensaje', paciente, asyncHandler(ctrl.mensajeAgente)); // RF-011
 
 // Pendientes (Daniela). Tablas ya listas en el esquema "citas":
 //   RF-005 PATCH /citas/:id/asistencia      -> cita.estado ('atendida' | 'inasistencia'), cita.observaciones
-//   RF-009 POST  /citas/:id/cancelar        -> cita.estado = 'cancelada' + cita_cancelada (motivo, cancelada_por);
-//                                              avisar a MS3 con notificarCita(cita, 'cancelacion') de services/notificaciones.cliente.js
 //   RF-007 GET   /reportes/...              -> consultas sobre cita y reagendamiento (nombres con services/personas.js)
 //   RF-012 GET/PUT /admin/agente            -> agente_ia (rangos en AgenteIA.RANGOS)
 // El gateway ya reenvía /api/reportes y /api/admin/agente a este servicio.

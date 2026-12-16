@@ -99,4 +99,30 @@ function validarConfiguracion(entrada, modalidadPerfil) {
 // ¿La modalidad pedida por el paciente es compatible con la del bloque?
 const modalidadPermitida = (modalidadBloque, pedida) => modalidadBloque === 'mixta' || modalidadBloque === pedida;
 
-module.exports = { MODALIDADES, generarBloques, validarDia, validarConfiguracion, modalidadPermitida };
+// Reglas puras de cancelación de citas (RF-009).
+function validarMotivoCancelacion(motivo) {
+  const texto = String(motivo || '').trim();
+  if (texto.length < 5) return 'Indique el motivo de la cancelación (mínimo 5 caracteres)';
+  if (texto.length > 500) return 'El motivo no puede superar 500 caracteres';
+  return null;
+}
+
+function validarCancelacion(cita, motivo, ahora = new Date()) {
+  const errorMotivo = validarMotivoCancelacion(motivo);
+  if (errorMotivo) return { campo: 'motivo', mensaje: errorMotivo };
+  if (cita.estado !== 'agendada') return { mensaje: 'Solo se pueden cancelar citas agendadas' };
+  if (new Date(cita.inicio).getTime() <= ahora.getTime()) {
+    return { mensaje: 'No se puede cancelar una cita que ya inició o finalizó' };
+  }
+  return null;
+}
+
+module.exports = {
+  MODALIDADES,
+  generarBloques,
+  validarDia,
+  validarConfiguracion,
+  modalidadPermitida,
+  validarMotivoCancelacion,
+  validarCancelacion,
+};

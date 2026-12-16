@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { generarBloques, validarConfiguracion, modalidadPermitida } = require('../src/utils/agenda');
+const { generarBloques, validarConfiguracion, modalidadPermitida, validarCancelacion } = require('../src/utils/agenda');
 
 const base = {
   diaSemana: 1,
@@ -56,4 +56,23 @@ test('modalidad del bloque frente a la pedida por el paciente', () => {
   assert.strictEqual(modalidadPermitida('mixta', 'virtual'), true);
   assert.strictEqual(modalidadPermitida('presencial', 'presencial'), true);
   assert.strictEqual(modalidadPermitida('presencial', 'virtual'), false);
+});
+
+test('cancelación de cita: acepta motivo válido en cita agendada futura (RF-009)', () => {
+  const ahora = new Date('2026-12-16T10:00:00Z');
+  const cita = { estado: 'agendada', inicio: new Date('2026-12-17T14:00:00Z') };
+  assert.strictEqual(validarCancelacion(cita, 'No podré asistir por trabajo', ahora), null);
+});
+
+test('cancelación de cita: rechaza motivo corto, largo, cita cerrada o pasada (RF-009)', () => {
+  const ahora = new Date('2026-12-16T10:00:00Z');
+  const futura = { estado: 'agendada', inicio: new Date('2026-12-17T14:00:00Z') };
+  assert.strictEqual(validarCancelacion(futura, 'hola', ahora).campo, 'motivo');
+  assert.strictEqual(validarCancelacion(futura, 'x'.repeat(501), ahora).campo, 'motivo');
+
+  const atendida = { estado: 'atendida', inicio: new Date('2026-12-17T14:00:00Z') };
+  assert.ok(validarCancelacion(atendida, 'Motivo válido', ahora).mensaje.includes('agendadas'));
+
+  const pasada = { estado: 'agendada', inicio: new Date('2026-12-16T09:00:00Z') };
+  assert.ok(validarCancelacion(pasada, 'Motivo válido', ahora).mensaje.includes('inició'));
 });

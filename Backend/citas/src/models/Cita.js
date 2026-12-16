@@ -62,6 +62,7 @@ Cita.prototype.toPublic = function toPublic(personas) {
     direccion: this.direccion,
     enlaceVideollamada: this.enlaceVideollamada,
     motivoCancelacion: this.cancelacion?.motivo ?? null,
+    canceladaPor: this.cancelacion?.canceladaPor ?? null,
     observaciones: this.observaciones,
   };
   const paciente = personas?.get(this.pacienteId);

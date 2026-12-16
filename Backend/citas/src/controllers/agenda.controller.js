@@ -45,6 +45,11 @@ async function confirmarCita(req, res) {
 
 const misCitas = async (req, res) => res.json(await citas.misCitas(req.usuario, req.query));
 
+async function cancelarCita(req, res) {
+  const cita = await citas.cancelarCita(req.usuario, req.params.id, req.body);
+  res.json({ mensaje: 'Cita cancelada correctamente', cita });
+}
+
 // ---- Agente conversacional (RF-011) ----
 const bienvenidaAgente = async (req, res) => res.json(await agente.bienvenida(req.usuario));
 const mensajeAgente = async (req, res) => res.json(await agente.conversar(req.usuario, req.body));
@@ -59,6 +64,7 @@ module.exports = {
   liberarReserva,
   confirmarCita,
   misCitas,
+  cancelarCita,
   bienvenidaAgente,
   mensajeAgente,
 };

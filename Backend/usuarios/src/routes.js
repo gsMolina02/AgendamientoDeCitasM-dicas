@@ -14,10 +14,11 @@ publicas.post('/auth/verificar', asyncHandler(auth.verificarCuenta)); // RF-001
 publicas.post('/auth/reenviar-codigo', asyncHandler(auth.reenviarCodigo)); // RF-001
 publicas.post('/auth/login', asyncHandler(auth.login)); // RF-008
 publicas.get('/auth/perfil', autenticar, asyncHandler(auth.perfil));
+publicas.post('/auth/recuperar', asyncHandler(auth.solicitarRecuperacion)); // RF-014
+publicas.post('/auth/restablecer', asyncHandler(auth.restablecerContrasena)); // RF-014
 
 // Pendientes (Daniela). Tablas ya listas en el esquema "usuarios":
 //   RF-003 POST /auth/registro-medico      -> persona, usuario, poseer(medico), medico (licencia_profesional)
-//   RF-014 POST /auth/recuperar            -> token_verificacion (mismo mecanismo que la activación)
 //   RF-006 /admin/medicos                  -> medico.estado_solicitud, fecha_revision, observacion_revision, revisado_por
 //   RF-013 /admin/usuarios                 -> usuario.estado = 'inactiva', motivo_baja, fecha_baja, dado_de_baja_por
 // El gateway ya reenvía /api/admin/usuarios y /api/admin/medicos a este servicio.

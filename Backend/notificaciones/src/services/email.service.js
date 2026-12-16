@@ -54,4 +54,17 @@ function enviarCodigoActivacion(usuario, codigo) {
   });
 }
 
-module.exports = { enviarCorreo, enviarCodigoActivacion, escapar };
+function enviarCodigoRecuperacion(usuario, codigo) {
+  const text = `Hola ${usuario.nombres},\n\nTu código para restablecer tu contraseña en CitasMed es: ${codigo}\nEste código expira en 15 minutos. Si no solicitaste este cambio, ignora este mensaje.`;
+  return enviarCorreo({
+    to: usuario.email,
+    subject: 'CitasMed - Código para restablecer tu contraseña',
+    text,
+    html: `<p>Hola <b>${escapar(usuario.nombres)}</b>,</p>
+           <p>Recibimos una solicitud para restablecer tu contraseña. Tu código de verificación es:</p>
+           <h2 style="letter-spacing:4px">${codigo}</h2>
+           <p>Este código expira en 15 minutos. Si no realizaste esta solicitud, puedes ignorar este correo.</p>`,
+  });
+}
+
+module.exports = { enviarCorreo, enviarCodigoActivacion, enviarCodigoRecuperacion, escapar };

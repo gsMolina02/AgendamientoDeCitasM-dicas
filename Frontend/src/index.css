@@ -13,25 +13,6 @@
   }
 }
 
-/* Fondo con fotografía médica profesional de alta calidad y velo degradado sobrio */
-.hero-medical-bg {
-  background-image:
-    radial-gradient(circle at 50% 45%, rgba(15, 23, 42, 0.78) 0%, rgba(15, 23, 42, 0.9) 65%, rgba(7, 13, 24, 0.98) 100%),
-    url('https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=1920&auto=format&fit=crop');
-  background-size: cover;
-  background-position: center 30%;
-  background-repeat: no-repeat;
-}
-
-/* Estilo de tarjeta Glassmorphism formal y limpio */
-.hologram-glass-card {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.86) 0%, rgba(21, 32, 55, 0.82) 100%);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(20, 184, 166, 0.35);
-  box-shadow: 0 20px 50px -10px rgba(7, 13, 24, 0.8), 0 0 25px rgba(20, 184, 166, 0.12);
-}
-
 /* Animación del anillo de tiempo de apartado */
 @keyframes pulseSoft {
   0% {

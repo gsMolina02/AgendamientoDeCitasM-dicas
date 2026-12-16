@@ -22,6 +22,10 @@ internas.post(
   asyncHandler(async (req, res) => res.json({ enviado: await servicio.enviarActivacion(req.body) }))
 );
 internas.post(
+  '/correos/recuperacion',
+  asyncHandler(async (req, res) => res.json({ enviado: await servicio.enviarRecuperacion(req.body) }))
+);
+internas.post(
   '/citas',
   asyncHandler(async (req, res) => {
     servicio.notificarCita(req.body);

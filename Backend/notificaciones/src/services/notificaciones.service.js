@@ -2,7 +2,7 @@ const { Op, fn, col } = require('sequelize');
 const { HttpError } = require('@citasmed/compartido');
 const env = require('../config');
 const Notificacion = require('../models/Notificacion');
-const { enviarCorreo, enviarCodigoActivacion } = require('./email.service');
+const { enviarCorreo, enviarCodigoActivacion, enviarCodigoRecuperacion } = require('./email.service');
 const { correoCita } = require('../templates/correoCita');
 
 const INTENTOS = 3;
@@ -90,6 +90,27 @@ async function enviarActivacion({ usuarioId, nombres, email, codigo }) {
   return r.enviado;
 }
 
+// RF-014: código de recuperación de contraseña.
+async function enviarRecuperacion({ usuarioId, nombres, email, codigo }) {
+  if (!email || !nombres || !/^\d{6}$/.test(String(codigo))) throw new HttpError(400, 'Datos de recuperación incompletos');
+  const r = await enviarCodigoRecuperacion({ nombres, email }, codigo);
+  try {
+    await Notificacion.create({
+      usuarioId: usuarioId || null,
+      tipo: 'recuperacion',
+      destinatario: email,
+      asunto: 'CitasMed - Código para restablecer tu contraseña',
+      estado: r.enviado ? 'enviado' : 'fallido',
+      intentos: 1,
+      enviadoEn: r.enviado ? new Date() : null,
+      error: r.enviado ? null : r.error,
+    });
+  } catch (err) {
+    console.error('[notificaciones] Bitácora recuperación:', err.message);
+  }
+  return r.enviado;
+}
+
 // Bitácora para el administrador: GET /api/notificaciones
 async function listar({ estado, tipo, citaId, limite = 50 } = {}) {
   const where = {};
@@ -110,4 +131,4 @@ async function listar({ estado, tipo, citaId, limite = 50 } = {}) {
   return { resumen24h: resumen, notificaciones: filas.map((n) => n.toJSON()) };
 }
 
-module.exports = { notificarCita, procesarCita, enviarActivacion, listar, plantilla };
+module.exports = { notificarCita, procesarCita, enviarActivacion, enviarRecuperacion, listar, plantilla };

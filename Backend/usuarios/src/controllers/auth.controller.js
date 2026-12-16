@@ -2,7 +2,7 @@ const { HttpError, firmarToken } = require('@citasmed/compartido');
 const v = require('../utils/validaciones');
 const auth = require('../services/auth.service');
 const cuentas = require('../services/cuentas.service');
-const { enviarCodigoActivacion } = require('../services/notificaciones.cliente');
+const { enviarCodigoActivacion, enviarCodigoRecuperacion } = require('../services/notificaciones.cliente');
 
 const normalizarEmail = (email) => String(email || '').trim().toLowerCase();
 
@@ -115,4 +115,57 @@ async function perfil(req, res) {
   res.json({ usuario: req.usuario.toPublic() });
 }
 
-module.exports = { registrarPaciente, verificarCuenta, reenviarCodigo, login, perfil };
+// RF-014 paso 1: solicita un código temporal de 6 dígitos para recuperar la contraseña.
+async function solicitarRecuperacion(req, res) {
+  const email = normalizarEmail(req.body.email);
+  if (!v.validarEmail(email)) {
+    throw new HttpError(400, 'Correo electrónico inválido', { email: 'Ingrese un correo electrónico válido' });
+  }
+
+  const usuario = await cuentas.buscarPorCorreo(email);
+  if (usuario && usuario.estado === 'activa') {
+    const codigo = await cuentas.nuevoToken(usuario.id);
+    await enviarCodigoRecuperacion(usuario, codigo);
+  }
+
+  // Respuesta genérica para no revelar si el correo existe.
+  res.json({
+    mensaje: `Si existe una cuenta activa con ese correo, enviamos un código de recuperación válido por ${auth.MINUTOS_EXPIRACION_CODIGO} minutos.`,
+  });
+}
+
+// RF-014 paso 2: verifica el código y actualiza la contraseña.
+async function restablecerContrasena(req, res) {
+  const email = normalizarEmail(req.body.email);
+  const codigo = String(req.body.codigo || '').trim();
+  const { password, confirmarPassword } = req.body;
+
+  const errores = v.validarRestablecimiento({ email, codigo, password, confirmarPassword });
+  if (Object.keys(errores).length) throw new HttpError(400, 'Revise los datos ingresados', errores);
+
+  const usuario = await cuentas.buscarPorCorreo(email);
+  if (!usuario || usuario.estado !== 'activa') {
+    throw new HttpError(400, 'No se pudo validar el código de recuperación para ese correo');
+  }
+
+  const token = await cuentas.tokenVigente(usuario.id);
+  if (!token || token.fechaExpiracion < new Date()) {
+    throw new HttpError(410, 'El código ha expirado. Solicite un nuevo código de recuperación');
+  }
+  if (!auth.codigoCoincide(codigo, token.codigoHash)) {
+    throw new HttpError(400, 'El código de recuperación es incorrecto');
+  }
+
+  await cuentas.actualizarContrasena(usuario, token, password);
+  res.json({ mensaje: 'Contraseña actualizada correctamente. Ya puede iniciar sesión.' });
+}
+
+module.exports = {
+  registrarPaciente,
+  verificarCuenta,
+  reenviarCodigo,
+  login,
+  perfil,
+  solicitarRecuperacion,
+  restablecerContrasena,
+};

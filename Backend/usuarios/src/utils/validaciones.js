@@ -36,4 +36,17 @@ function validarFecha(fecha) {
   return !Number.isNaN(d.getTime()) && d < new Date();
 }
 
-module.exports = { validarCedula, validarPassword, validarEmail, validarTelefono, validarFecha };
+// RF-014: validación de datos para restablecer contraseña.
+function validarRestablecimiento({ email, codigo, password, confirmarPassword } = {}) {
+  const errores = {};
+  if (!validarEmail(email)) errores.email = 'Correo electrónico inválido';
+  if (!/^\d{6}$/.test(String(codigo || '').trim())) errores.codigo = 'Ingrese el código de 6 dígitos';
+  if (!validarPassword(password)) {
+    errores.password = 'La contraseña debe tener entre 8 y 16 caracteres e incluir al menos un carácter especial';
+  } else if (password !== confirmarPassword) {
+    errores.confirmarPassword = 'Las contraseñas no coinciden';
+  }
+  return errores;
+}
+
+module.exports = { validarCedula, validarPassword, validarEmail, validarTelefono, validarFecha, validarRestablecimiento };

@@ -58,6 +58,15 @@ function activarCuenta(usuario, token) {
   });
 }
 
+// RF-014: marca el token como usado y guarda la nueva contraseña.
+async function actualizarContrasena(usuario, token, password) {
+  const contrasenaHash = await auth.hashPassword(password);
+  return sequelize.transaction(async (transaction) => {
+    await token.update({ usado: true }, { transaction });
+    await usuario.update({ contrasenaHash }, { transaction });
+  });
+}
+
 // Usuarios por id para la API interna.
 const buscarVarios = (ids) => Usuario.findAll({ where: { id: { [Op.in]: ids } }, include: INCLUIR_USUARIO });
 
@@ -71,4 +80,5 @@ module.exports = {
   pacientePendiente,
   tokenVigente,
   activarCuenta,
+  actualizarContrasena,
 };

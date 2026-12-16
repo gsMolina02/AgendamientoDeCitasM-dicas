@@ -19,4 +19,17 @@ async function enviarCodigoActivacion(usuario, codigo) {
   }
 }
 
-module.exports = { enviarCodigoActivacion };
+async function enviarCodigoRecuperacion(usuario, codigo) {
+  try {
+    await notificaciones('/internal/correos/recuperacion', {
+      method: 'POST',
+      body: { usuarioId: usuario.id, nombres: usuario.nombres, email: usuario.correo, codigo },
+    });
+    return true;
+  } catch (err) {
+    console.error('[usuarios] No se pudo enviar el código de recuperación:', err.message);
+    return false;
+  }
+}
+
+module.exports = { enviarCodigoActivacion, enviarCodigoRecuperacion };

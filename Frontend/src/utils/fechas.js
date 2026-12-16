@@ -40,7 +40,7 @@ export function fechaCorta(fecha) {
 // segundos -> '04:59'
 export const cuentaRegresiva = (seg) => `${pad(Math.floor(Math.max(seg, 0) / 60))}:${pad(Math.max(seg, 0) % 60)}`;
 
-// ---- Bloques de atención (misma regla que Backend/src/utils/agenda.js) ----
+// ---- Bloques de atención (misma regla que Backend/citas/src/utils/agenda.js) ----
 const aMinutos = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 const deMinutos = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 export const esHora = (h) => typeof h === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(h);

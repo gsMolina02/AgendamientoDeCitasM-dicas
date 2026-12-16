@@ -153,7 +153,7 @@ jobs:
       - name: Datos iniciales (seed)
         run: npm run seed
       - name: Pruebas de integracion de MS1 y de extremo a extremo
-        run: node --test --test-reporter=spec usuarios/test/integracion.test.js e2e/
+        run: node --test --test-reporter=spec usuarios/test/integracion.test.js e2e/sistema.test.js
       - name: Iniciar los 3 microservicios y el gateway en segundo plano
         run: |
           nohup node usuarios/src/server.js > usuarios.log 2>&1 &

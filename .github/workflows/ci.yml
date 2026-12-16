@@ -74,17 +74,37 @@ jobs:
           name: frontend-dist
           path: Frontend/dist/
 
-  integracion-postgres:
-    name: Integracion - API con PostgreSQL
+  imagenes-docker:
+    name: Docker - construir imagenes de los servicios
     needs: validar-backend
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    steps:
+      - name: Descargar codigo del repositorio
+        uses: actions/checkout@v6
+      - name: Construir una imagen por servicio
+        working-directory: Backend
+        run: |
+          # Imágenes oficiales desde el espejo de AWS ECR: Docker Hub limita las descargas
+          # desde las IP compartidas de GitHub Actions (error 429 Too Many Requests).
+          for servicio in usuarios citas notificaciones gateway; do
+            docker build -f "$servicio/Dockerfile" -t "citasmed-$servicio:ci" \
+              --build-arg IMAGEN_NODE=public.ecr.aws/docker/library/node:22-alpine .
+          done
+          docker image ls citasmed-*
+
+  integracion-postgres:
+    name: Integracion - microservicios con PostgreSQL
+    needs: validar-backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: Backend
     services:
       postgres:
-        image: postgres:17
+        # Imagen oficial desde el espejo de AWS ECR (Docker Hub limita las descargas en CI)
+        image: public.ecr.aws/docker/library/postgres:17
         env:
           POSTGRES_USER: citasmed
           # Contraseña solo para este contenedor efimero de CI, no es un secreto real
@@ -100,12 +120,21 @@ jobs:
     env:
       # Nunca Supabase: base efimera del job, sin SSL
       DATABASE_URL: postgres://citasmed:ci_solo_pruebas_2026@127.0.0.1:5432/citasmed_test
+      PRUEBAS_DATABASE_URL: postgres://citasmed:ci_solo_pruebas_2026@127.0.0.1:5432/citasmed_test
       DB_SSL: 'false'
       DB_SYNC: 'true'
       JWT_SECRET: ci_jwt_exclusivo_para_pruebas_2026
+      # Clave entre servicios solo para este job
+      SERVICIO_TOKEN: ci_servicio_token_exclusivo_2026
       TAREAS_ACTIVAS: 'false'
       SMTP_HOST: ''
-      PORT: '4000'
+      PUERTO_USUARIOS: '4001'
+      PUERTO_CITAS: '4002'
+      PUERTO_NOTIFICACIONES: '4003'
+      PUERTO_GATEWAY: '4000'
+      USUARIOS_URL: http://localhost:4001
+      CITAS_URL: http://localhost:4002
+      NOTIFICACIONES_URL: http://localhost:4003
       API_URL: http://localhost:4000/api
     steps:
       - name: Descargar codigo del repositorio
@@ -118,12 +147,26 @@ jobs:
           cache-dependency-path: Backend/package-lock.json
       - name: Instalar dependencias
         run: npm ci
-      - name: Crear tablas y datos iniciales (seed)
+      - name: Crear la base con el script SQL del modelo
+        # psql viene instalado en las imagenes ubuntu-latest de GitHub
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f bd/agendamientoCitas.sql
+      - name: Datos iniciales (seed)
         run: npm run seed
-      - name: Iniciar la API en segundo plano
-        run: nohup node src/server.js > api.log 2>&1 &
-      - name: Prueba de humo (login, JWT y roles)
+      - name: Pruebas de integracion de MS1 y de extremo a extremo
+        run: node --test --test-reporter=spec usuarios/test/integracion.test.js e2e/sistema.test.js
+      - name: Iniciar los 3 microservicios y el gateway en segundo plano
+        run: |
+          nohup node usuarios/src/server.js > usuarios.log 2>&1 &
+          nohup node notificaciones/src/server.js > notificaciones.log 2>&1 &
+          nohup node citas/src/server.js > citas.log 2>&1 &
+          nohup node gateway/src/server.js > gateway.log 2>&1 &
+      - name: Prueba de humo por el gateway (login, JWT, roles y salud de los servicios)
         run: npm run test:humo
-      - name: Log de la API si algo falla
-        if: failure()
-        run: cat api.log
+      - name: Logs de los servicios si algo falla
+        # Solo si los servicios llegaron a arrancar (si falla antes, el error real queda en su paso)
+        if: failure() && hashFiles('Backend/*.log') != ''
+        run: |
+          for f in usuarios citas notificaciones gateway; do
+            echo "===== $f ====="
+            cat "$f.log" || true
+          done

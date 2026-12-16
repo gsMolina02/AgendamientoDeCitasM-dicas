@@ -1,0 +1,88 @@
+# CitasMed: API Gateway + 3 microservicios.
+#   docker compose up --build             -> levanta todo contra la base de Backend/.env (Supabase)
+#   docker compose --profile pruebas up -d postgres-pruebas
+#                                          -> PostgreSQL local para las pruebas de integración (puerto 5433)
+# Solo el gateway se publica en el equipo (http://localhost:4000/api). Los servicios se comunican
+# por la red interna de Docker y sus rutas /internal no son accesibles desde afuera.
+
+x-servicio: &servicio
+  env_file: Backend/.env
+  restart: unless-stopped
+  networks: [citasmed]
+
+x-urls: &urls
+  USUARIOS_URL: http://usuarios:4001
+  CITAS_URL: http://citas:4002
+  NOTIFICACIONES_URL: http://notificaciones:4003
+
+x-salud: &salud
+  interval: 10s
+  timeout: 5s
+  retries: 6
+  start_period: 30s
+
+services:
+  usuarios:
+    <<: *servicio
+    build: { context: Backend, dockerfile: usuarios/Dockerfile }
+    image: citasmed-usuarios
+    environment:
+      <<: *urls
+      PUERTO_USUARIOS: '4001'
+    healthcheck:
+      <<: *salud
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4001/health > /dev/null || exit 1']
+
+  notificaciones:
+    <<: *servicio
+    build: { context: Backend, dockerfile: notificaciones/Dockerfile }
+    image: citasmed-notificaciones
+    environment:
+      <<: *urls
+      PUERTO_NOTIFICACIONES: '4003'
+    healthcheck:
+      <<: *salud
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4003/health > /dev/null || exit 1']
+
+  citas:
+    <<: *servicio
+    build: { context: Backend, dockerfile: citas/Dockerfile }
+    image: citasmed-citas
+    environment:
+      <<: *urls
+      PUERTO_CITAS: '4002'
+    healthcheck:
+      <<: *salud
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4002/health > /dev/null || exit 1']
+    depends_on:
+      usuarios: { condition: service_healthy }
+      notificaciones: { condition: service_healthy }
+
+  gateway:
+    <<: *servicio
+    build: { context: Backend, dockerfile: gateway/Dockerfile }
+    image: citasmed-gateway
+    environment:
+      <<: *urls
+      PUERTO_GATEWAY: '4000'
+    ports:
+      - '4000:4000'
+    depends_on:
+      usuarios: { condition: service_healthy }
+      citas: { condition: service_healthy }
+      notificaciones: { condition: service_healthy }
+
+  # Base de datos efímera para las pruebas de integración (no la usan los servicios de arriba).
+  postgres-pruebas:
+    image: postgres:17
+    profiles: [pruebas]
+    environment:
+      POSTGRES_USER: citasmed
+      POSTGRES_PASSWORD: solo_pruebas_locales
+      POSTGRES_DB: citasmed_pruebas
+    ports:
+      - '5433:5432'
+    networks: [citasmed]
+
+networks:
+  citasmed:

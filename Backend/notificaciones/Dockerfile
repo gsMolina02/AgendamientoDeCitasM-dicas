@@ -1,7 +1,10 @@
 # CitasMed - MS3 Notificaciones
 # Se construye desde la carpeta Backend (contexto común a todos los servicios):
 #   docker build -f notificaciones/Dockerfile -t citasmed-notificaciones .
-FROM node:22-alpine
+# Imagen base. El CI usa el espejo public.ecr.aws/docker/library/node:22-alpine para no
+# depender del límite de descargas de Docker Hub.
+ARG IMAGEN_NODE=node:22-alpine
+FROM ${IMAGEN_NODE}
 WORKDIR /app
 ENV NODE_ENV=production
 

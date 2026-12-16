@@ -85,8 +85,11 @@ jobs:
       - name: Construir una imagen por servicio
         working-directory: Backend
         run: |
+          # Imágenes oficiales desde el espejo de AWS ECR: Docker Hub limita las descargas
+          # desde las IP compartidas de GitHub Actions (error 429 Too Many Requests).
           for servicio in usuarios citas notificaciones gateway; do
-            docker build -f "$servicio/Dockerfile" -t "citasmed-$servicio:ci" .
+            docker build -f "$servicio/Dockerfile" -t "citasmed-$servicio:ci" \
+              --build-arg IMAGEN_NODE=public.ecr.aws/docker/library/node:22-alpine .
           done
           docker image ls citasmed-*
 
@@ -100,7 +103,8 @@ jobs:
         working-directory: Backend
     services:
       postgres:
-        image: postgres:17
+        # Imagen oficial desde el espejo de AWS ECR (Docker Hub limita las descargas en CI)
+        image: public.ecr.aws/docker/library/postgres:17
         env:
           POSTGRES_USER: citasmed
           # Contraseña solo para este contenedor efimero de CI, no es un secreto real
@@ -159,7 +163,8 @@ jobs:
       - name: Prueba de humo por el gateway (login, JWT, roles y salud de los servicios)
         run: npm run test:humo
       - name: Logs de los servicios si algo falla
-        if: failure()
+        # Solo si los servicios llegaron a arrancar (si falla antes, el error real queda en su paso)
+        if: failure() && hashFiles('Backend/*.log') != ''
         run: |
           for f in usuarios citas notificaciones gateway; do
             echo "===== $f ====="

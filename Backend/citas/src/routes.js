@@ -7,6 +7,7 @@ const { usuarios } = require('./services/personas');
 const autenticar = crearAutenticar((id) => usuarios.obtener(id));
 const paciente = [autenticar, permitirRoles('paciente')];
 const medico = [autenticar, permitirRoles('medico')];
+const admin = [autenticar, permitirRoles('admin')];
 
 // Rutas públicas (el gateway las expone en /api/...)
 const publicas = Router();
@@ -28,9 +29,10 @@ publicas.patch('/citas/:id/asistencia', medico, asyncHandler(ctrl.registrarAsist
 publicas.get('/agente', paciente, asyncHandler(ctrl.bienvenidaAgente)); // RF-011
 publicas.post('/agente/mensaje', paciente, asyncHandler(ctrl.mensajeAgente)); // RF-011
 
-// Pendientes (Daniela). Tablas ya listas en el esquema "citas":
-//   RF-007 GET   /reportes/...              -> consultas sobre cita y reagendamiento (nombres con services/personas.js)
-//   RF-012 GET/PUT /admin/agente            -> agente_ia (rangos en AgenteIA.RANGOS)
-// El gateway ya reenvía /api/reportes y /api/admin/agente a este servicio.
+publicas.get('/admin/agente', admin, asyncHandler(ctrl.obtenerConfigAgente)); // RF-012
+publicas.put('/admin/agente', admin, asyncHandler(ctrl.guardarConfigAgente)); // RF-012
+
+// Pendientes (Daniela):
+//   RF-007 GET   /reportes/...              -> MS4 Reportes (Python/FastAPI)
 
 module.exports = { publicas, autenticar };

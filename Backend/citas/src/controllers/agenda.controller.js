@@ -55,9 +55,15 @@ async function registrarAsistencia(req, res) {
   res.json({ mensaje: 'Asistencia registrada correctamente', cita });
 }
 
-// ---- Agente conversacional (RF-011) ----
+// ---- Agente conversacional (RF-011, RF-012) ----
 const bienvenidaAgente = async (req, res) => res.json(await agente.bienvenida(req.usuario));
 const mensajeAgente = async (req, res) => res.json(await agente.conversar(req.usuario, req.body));
+const obtenerConfigAgente = async (_req, res) => res.json(await agente.obtenerConfig());
+
+async function guardarConfigAgente(req, res) {
+  const config = await agente.actualizarConfig(req.body);
+  res.json({ mensaje: 'Parámetros del asistente actualizados', config });
+}
 
 module.exports = {
   listarMedicos,
@@ -73,4 +79,6 @@ module.exports = {
   registrarAsistencia,
   bienvenidaAgente,
   mensajeAgente,
+  obtenerConfigAgente,
+  guardarConfigAgente,
 };

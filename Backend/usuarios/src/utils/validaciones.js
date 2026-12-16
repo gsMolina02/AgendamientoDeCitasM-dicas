@@ -49,4 +49,41 @@ function validarRestablecimiento({ email, codigo, password, confirmarPassword } 
   return errores;
 }
 
-module.exports = { validarCedula, validarPassword, validarEmail, validarTelefono, validarFecha, validarRestablecimiento };
+const MODALIDADES_MEDICO = ['presencial', 'virtual', 'mixta'];
+
+// RF-003: validación del auto-registro de médico con licencia adjunta.
+function validarRegistroMedico(datos = {}, archivo = null) {
+  const errores = {};
+  if (!datos.nombres || String(datos.nombres).trim().length < 3) errores.nombres = 'Ingrese sus nombres completos';
+  if (!validarFecha(datos.fechaNacimiento)) errores.fechaNacimiento = 'Fecha de nacimiento inválida';
+  if (!validarEmail(datos.email)) errores.email = 'Correo electrónico inválido';
+  if (!datos.direccion || String(datos.direccion).trim().length < 5) errores.direccion = 'Ingrese su dirección';
+  if (!validarCedula(datos.cedula)) errores.cedula = 'El número de cédula ingresado es inválido';
+  if (!validarTelefono(datos.telefono)) errores.telefono = 'Número de teléfono inválido';
+  if (!validarPassword(datos.password)) {
+    errores.password = 'La contraseña debe tener entre 8 y 16 caracteres e incluir al menos un carácter especial';
+  } else if (datos.password !== datos.confirmarPassword) {
+    errores.confirmarPassword = 'Las contraseñas no coinciden';
+  }
+  if (!datos.nombreConsultorio || String(datos.nombreConsultorio).trim().length < 3) {
+    errores.nombreConsultorio = 'Ingrese el nombre de su consultorio';
+  }
+  if (!datos.direccionConsultorio || String(datos.direccionConsultorio).trim().length < 5) {
+    errores.direccionConsultorio = 'Ingrese la dirección del consultorio';
+  }
+  if (!MODALIDADES_MEDICO.includes(datos.modalidadAtencion)) {
+    errores.modalidadAtencion = 'Seleccione una modalidad de atención válida';
+  }
+  if (!archivo) errores.licencia = 'Adjunte su licencia profesional (PDF, JPG o PNG)';
+  return errores;
+}
+
+module.exports = {
+  validarCedula,
+  validarPassword,
+  validarEmail,
+  validarTelefono,
+  validarFecha,
+  validarRestablecimiento,
+  validarRegistroMedico,
+};

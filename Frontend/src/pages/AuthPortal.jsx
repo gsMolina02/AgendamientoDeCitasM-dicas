@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
+  CheckCircle2,
   Eye,
   EyeOff,
   HeartPulse,
@@ -10,10 +11,14 @@ import {
   LogIn,
   Mail,
   ShieldCheck,
+  Stethoscope,
+  UploadCloud,
+  User,
   UserPlus,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 
 const REGISTRO_INICIAL = {
   nombres: '',
@@ -24,6 +29,9 @@ const REGISTRO_INICIAL = {
   telefono: '',
   password: '',
   confirmarPassword: '',
+  nombreConsultorio: '',
+  direccionConsultorio: '',
+  modalidadAtencion: 'mixta',
 };
 
 function calcularFuerzaPassword(val) {
@@ -40,13 +48,15 @@ function calcularFuerzaPassword(val) {
 const inputBase =
   'w-full px-3 py-2.5 text-sm rounded-xl bg-white border border-slate-300 text-oxford-900 placeholder-slate-400 focus:border-clinical-600 focus:ring-2 focus:ring-clinical-500/20 outline-none transition';
 
-// RF-008 (Inicio de sesión) y RF-001 (Registro de paciente).
+// RF-008 (Inicio de sesión), RF-001 (Registro de paciente) y RF-003 (Registro de médico).
 export default function AuthPortal({ initialMode = 'login' }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { iniciarSesion } = useAuth();
+  const { showToast } = useToast();
 
   const [mode, setMode] = useState(location.pathname === '/registro' ? 'register' : initialMode);
+  const [tipoRegistro, setTipoRegistro] = useState('paciente'); // paciente | medico
 
   // Estado de inicio de sesión
   const [loginEmail, setLoginEmail] = useState('');
@@ -56,11 +66,13 @@ export default function AuthPortal({ initialMode = 'login' }) {
   const [pendienteVerificar, setPendienteVerificar] = useState(false);
   const [loginSubmitting, setLoginSubmitting] = useState(false);
 
-  // Estado de registro de paciente
+  // Estado de registro (paciente / médico)
   const [form, setForm] = useState(REGISTRO_INICIAL);
+  const [licenciaArchivo, setLicenciaArchivo] = useState(null);
   const [errores, setErrores] = useState({});
   const [regError, setRegError] = useState(null);
   const [regSubmitting, setRegSubmitting] = useState(false);
+  const [solicitudEnviada, setSolicitudEnviada] = useState(null);
 
   useEffect(() => {
     setMode(location.pathname === '/registro' ? 'register' : 'login');
@@ -74,7 +86,15 @@ export default function AuthPortal({ initialMode = 'login' }) {
     setPendienteVerificar(false);
     setRegError(null);
     setErrores({});
+    setSolicitudEnviada(null);
     navigate(next === 'register' ? '/registro' : '/login', { replace: true });
+  }
+
+  function cambiarTipoRegistro(tipo) {
+    setTipoRegistro(tipo);
+    setRegError(null);
+    setErrores({});
+    setSolicitudEnviada(null);
   }
 
   async function handleLoginSubmit(e) {
@@ -101,10 +121,39 @@ export default function AuthPortal({ initialMode = 'login' }) {
       setErrores({ confirmarPassword: 'Las contraseñas no coinciden' });
       return;
     }
+
+    if (tipoRegistro === 'medico' && !licenciaArchivo) {
+      setErrores({ licencia: 'Adjunte su licencia profesional (PDF, JPG o PNG)' });
+      return;
+    }
+
     setRegSubmitting(true);
     try {
-      const d = await api('/auth/registro', { method: 'POST', body: form });
-      navigate(`/verificar?email=${encodeURIComponent(d.email)}`, { state: { mensaje: d.mensaje } });
+      if (tipoRegistro === 'paciente') {
+        const d = await api('/auth/registro', {
+          method: 'POST',
+          body: {
+            nombres: form.nombres,
+            fechaNacimiento: form.fechaNacimiento,
+            email: form.email,
+            direccion: form.direccion,
+            cedula: form.cedula,
+            telefono: form.telefono,
+            password: form.password,
+            confirmarPassword: form.confirmarPassword,
+          },
+        });
+        navigate(`/verificar?email=${encodeURIComponent(d.email)}`, { state: { mensaje: d.mensaje } });
+      } else {
+        const fd = new FormData();
+        for (const [k, v] of Object.entries(form)) fd.append(k, v);
+        fd.append('licencia', licenciaArchivo);
+        const d = await api('/auth/registro-medico', { method: 'POST', body: fd });
+        setSolicitudEnviada(d.mensaje);
+        setForm(REGISTRO_INICIAL);
+        setLicenciaArchivo(null);
+        showToast('Solicitud de registro médico enviada.', 'success');
+      }
     } catch (err) {
       setRegError(err.message);
       setErrores(err.detalles || {});
@@ -137,17 +186,23 @@ export default function AuthPortal({ initialMode = 'login' }) {
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
           <div className="mb-5">
             <h1 className="text-lg sm:text-xl font-bold text-oxford-900">
-              {mode === 'login' ? 'Iniciar sesión' : 'Crear cuenta de paciente'}
+              {mode === 'login'
+                ? 'Iniciar sesión'
+                : tipoRegistro === 'medico'
+                  ? 'Postulación de médico'
+                  : 'Crear cuenta de paciente'}
             </h1>
             <p className="text-xs text-slate-500 mt-1">
               {mode === 'login'
                 ? 'Ingrese sus credenciales para acceder a su cuenta.'
-                : 'Complete sus datos. Le enviaremos un código de verificación a su correo.'}
+                : tipoRegistro === 'medico'
+                  ? 'Adjunte su licencia profesional. El administrador revisará su solicitud antes de habilitar su cuenta.'
+                  : 'Complete sus datos. Le enviaremos un código de verificación a su correo.'}
             </p>
           </div>
 
           {/* Conmutador Acceso vs Registro */}
-          <div className="grid grid-cols-2 p-1 bg-slate-100 border border-slate-200 rounded-xl mb-6 text-xs font-semibold">
+          <div className="grid grid-cols-2 p-1 bg-slate-100 border border-slate-200 rounded-xl mb-5 text-xs font-semibold">
             <button
               type="button"
               onClick={() => switchMode('login')}
@@ -251,158 +306,295 @@ export default function AuthPortal({ initialMode = 'login' }) {
             </form>
           )}
 
-          {/* FORMULARIO 2: REGISTRO DE PACIENTE (RF-001) */}
+          {/* FORMULARIO 2: REGISTRO (PACIENTE RF-001 / MÉDICO RF-003) */}
           {mode === 'register' && (
-            <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-oxford-900 mb-1">Nombres completos</label>
-                  <input
-                    type="text"
-                    required
-                    autoComplete="name"
-                    placeholder="Nombres y apellidos"
-                    value={form.nombres}
-                    onChange={(e) => updateField('nombres', e.target.value)}
-                    className={inputBase}
-                  />
-                  {errores.nombres && <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.nombres}</span>}
+            <div className="space-y-4">
+              {solicitudEnviada ? (
+                <div className="space-y-4 text-center py-3">
+                  <div className="w-12 h-12 rounded-2xl bg-clinical-50 border border-clinical-200 text-clinical-700 flex items-center justify-center mx-auto">
+                    <CheckCircle2 className="w-6 h-6" />
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="text-base font-bold text-oxford-900">Solicitud recibida</h2>
+                    <p className="text-xs text-slate-600 leading-relaxed">{solicitudEnviada}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => switchMode('login')}
+                    className="w-full py-2.5 px-4 rounded-xl bg-clinical-600 hover:bg-clinical-700 text-white font-bold text-sm transition"
+                  >
+                    Volver a iniciar sesión
+                  </button>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-oxford-900 mb-1">Cédula de identidad</label>
-                  <input
-                    type="text"
-                    required
-                    inputMode="numeric"
-                    maxLength={10}
-                    placeholder="10 dígitos"
-                    value={form.cedula}
-                    onChange={(e) => updateField('cedula', e.target.value.replace(/\D/g, ''))}
-                    className={inputBase}
-                  />
-                  {form.cedula.length === 10 && !errores.cedula && (
-                    <span className="text-[11px] text-clinical-700 mt-0.5 block">10 dígitos ingresados</span>
-                  )}
-                  {errores.cedula && <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.cedula}</span>}
-                </div>
-              </div>
+              ) : (
+                <>
+                  {/* Selector de tipo de cuenta */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => cambiarTipoRegistro('paciente')}
+                      className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+                        tipoRegistro === 'paciente'
+                          ? 'border-clinical-600 bg-clinical-50 text-clinical-800'
+                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <User className="w-3.5 h-3.5" /> Paciente
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => cambiarTipoRegistro('medico')}
+                      className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+                        tipoRegistro === 'medico'
+                          ? 'border-clinical-600 bg-clinical-50 text-clinical-800'
+                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Stethoscope className="w-3.5 h-3.5" /> Médico
+                    </button>
+                  </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-oxford-900 mb-1">Fecha de nacimiento</label>
-                  <input
-                    type="date"
-                    required
-                    value={form.fechaNacimiento}
-                    onChange={(e) => updateField('fechaNacimiento', e.target.value)}
-                    className={inputBase}
-                  />
-                  {errores.fechaNacimiento && (
-                    <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.fechaNacimiento}</span>
-                  )}
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-oxford-900 mb-1">Teléfono</label>
-                  <input
-                    type="tel"
-                    required
-                    inputMode="tel"
-                    maxLength={10}
-                    autoComplete="tel"
-                    placeholder="099xxxxxxx"
-                    value={form.telefono}
-                    onChange={(e) => updateField('telefono', e.target.value.replace(/\D/g, ''))}
-                    className={inputBase}
-                  />
-                  {errores.telefono && <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.telefono}</span>}
-                </div>
-              </div>
+                  <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-oxford-900 mb-1">Nombres completos</label>
+                        <input
+                          type="text"
+                          required
+                          autoComplete="name"
+                          placeholder={tipoRegistro === 'medico' ? 'Ej. Dra. Valeria Gómez' : 'Nombres y apellidos'}
+                          value={form.nombres}
+                          onChange={(e) => updateField('nombres', e.target.value)}
+                          className={inputBase}
+                        />
+                        {errores.nombres && <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.nombres}</span>}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-oxford-900 mb-1">Cédula de identidad</label>
+                        <input
+                          type="text"
+                          required
+                          inputMode="numeric"
+                          maxLength={10}
+                          placeholder="10 dígitos"
+                          value={form.cedula}
+                          onChange={(e) => updateField('cedula', e.target.value.replace(/\D/g, ''))}
+                          className={inputBase}
+                        />
+                        {form.cedula.length === 10 && !errores.cedula && (
+                          <span className="text-[11px] text-clinical-700 mt-0.5 block">10 dígitos ingresados</span>
+                        )}
+                        {errores.cedula && <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.cedula}</span>}
+                      </div>
+                    </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-oxford-900 mb-1">Dirección</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Dirección de domicilio"
-                  autoComplete="street-address"
-                  value={form.direccion}
-                  onChange={(e) => updateField('direccion', e.target.value)}
-                  className={inputBase}
-                />
-                {errores.direccion && <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.direccion}</span>}
-              </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-oxford-900 mb-1">Fecha de nacimiento</label>
+                        <input
+                          type="date"
+                          required
+                          value={form.fechaNacimiento}
+                          onChange={(e) => updateField('fechaNacimiento', e.target.value)}
+                          className={inputBase}
+                        />
+                        {errores.fechaNacimiento && (
+                          <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.fechaNacimiento}</span>
+                        )}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-oxford-900 mb-1">Teléfono</label>
+                        <input
+                          type="tel"
+                          required
+                          inputMode="tel"
+                          maxLength={10}
+                          autoComplete="tel"
+                          placeholder="099xxxxxxx"
+                          value={form.telefono}
+                          onChange={(e) => updateField('telefono', e.target.value.replace(/\D/g, ''))}
+                          className={inputBase}
+                        />
+                        {errores.telefono && <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.telefono}</span>}
+                      </div>
+                    </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-oxford-900 mb-1">Correo electrónico</label>
-                <input
-                  type="email"
-                  required
-                  autoComplete="email"
-                  placeholder="nombre@correo.com"
-                  value={form.email}
-                  onChange={(e) => updateField('email', e.target.value)}
-                  className={inputBase}
-                />
-                {errores.email && <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.email}</span>}
-              </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-oxford-900 mb-1">Dirección de domicilio</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Dirección personal"
+                        autoComplete="street-address"
+                        value={form.direccion}
+                        onChange={(e) => updateField('direccion', e.target.value)}
+                        className={inputBase}
+                      />
+                      {errores.direccion && <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.direccion}</span>}
+                    </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-oxford-900 mb-1">Contraseña</label>
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    maxLength={16}
-                    autoComplete="new-password"
-                    placeholder="8-16 caracteres + símbolo"
-                    value={form.password}
-                    onChange={(e) => updateField('password', e.target.value)}
-                    className={inputBase}
-                  />
-                  {errores.password && <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.password}</span>}
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-oxford-900 mb-1">Confirmar contraseña</label>
-                  <input
-                    type="password"
-                    required
-                    maxLength={16}
-                    autoComplete="new-password"
-                    placeholder="Repita su contraseña"
-                    value={form.confirmarPassword}
-                    onChange={(e) => updateField('confirmarPassword', e.target.value)}
-                    className={inputBase}
-                  />
-                  {errores.confirmarPassword && (
-                    <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.confirmarPassword}</span>
-                  )}
-                </div>
-              </div>
+                    {tipoRegistro === 'medico' && (
+                      <div className="space-y-3 pt-2 border-t border-slate-100">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-semibold text-oxford-900 mb-1">Nombre del consultorio</label>
+                            <input
+                              type="text"
+                              required
+                              placeholder="Ej. Consultorio San Lucas"
+                              value={form.nombreConsultorio}
+                              onChange={(e) => updateField('nombreConsultorio', e.target.value)}
+                              className={inputBase}
+                            />
+                            {errores.nombreConsultorio && (
+                              <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.nombreConsultorio}</span>
+                            )}
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-oxford-900 mb-1">Modalidad de atención</label>
+                            <select
+                              value={form.modalidadAtencion}
+                              onChange={(e) => updateField('modalidadAtencion', e.target.value)}
+                              className={inputBase}
+                            >
+                              <option value="mixta">Presencial y virtual</option>
+                              <option value="presencial">Solo presencial</option>
+                              <option value="virtual">Solo virtual</option>
+                            </select>
+                            {errores.modalidadAtencion && (
+                              <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.modalidadAtencion}</span>
+                            )}
+                          </div>
+                        </div>
 
-              <div>
-                <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
-                  <div className={`h-full ${strength.color} transition-all duration-300`} style={{ width: strength.pct }} />
-                </div>
-                <span className="text-[11px] text-slate-500 mt-1 block">{strength.texto}</span>
-              </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-oxford-900 mb-1">Dirección del consultorio</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Ej. Av. República E7-12, Of. 301"
+                            value={form.direccionConsultorio}
+                            onChange={(e) => updateField('direccionConsultorio', e.target.value)}
+                            className={inputBase}
+                          />
+                          {errores.direccionConsultorio && (
+                            <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.direccionConsultorio}</span>
+                          )}
+                        </div>
 
-              {regError && (
-                <div className="p-3 rounded-xl bg-coral-50 border border-coral-200 text-coral-700 text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-coral-600 shrink-0" />
-                  <span>{regError}</span>
-                </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-oxford-900 mb-1">
+                            Licencia profesional (PDF, JPG o PNG, máx. 5 MB)
+                          </label>
+                          <label
+                            className={`p-3.5 border-2 border-dashed rounded-xl text-center block cursor-pointer transition ${
+                              errores.licencia
+                                ? 'border-coral-300 bg-coral-50/40'
+                                : 'border-slate-300 hover:border-clinical-500 bg-slate-50/60'
+                            }`}
+                          >
+                            <UploadCloud className="w-5 h-5 mx-auto text-clinical-600 mb-1" />
+                            <div className="text-xs font-semibold text-oxford-900">
+                              {licenciaArchivo ? licenciaArchivo.name : 'Seleccionar archivo de licencia'}
+                            </div>
+                            <div className="text-[11px] text-slate-500 mt-0.5">
+                              Verificación administrativa obligatoria antes de habilitar la cuenta
+                            </div>
+                            <input
+                              type="file"
+                              accept=".pdf,.jpg,.jpeg,.png"
+                              className="hidden"
+                              onChange={(e) => {
+                                setLicenciaArchivo(e.target.files?.[0] || null);
+                                setErrores((prev) => ({ ...prev, licencia: undefined }));
+                              }}
+                            />
+                          </label>
+                          {errores.licencia && <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.licencia}</span>}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="pt-2 border-t border-slate-100 space-y-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-oxford-900 mb-1">Correo electrónico</label>
+                        <input
+                          type="email"
+                          required
+                          autoComplete="email"
+                          placeholder="nombre@correo.com"
+                          value={form.email}
+                          onChange={(e) => updateField('email', e.target.value)}
+                          className={inputBase}
+                        />
+                        {errores.email && <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.email}</span>}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-semibold text-oxford-900 mb-1">Contraseña</label>
+                          <input
+                            type="password"
+                            required
+                            minLength={8}
+                            maxLength={16}
+                            autoComplete="new-password"
+                            placeholder="8-16 caracteres + símbolo"
+                            value={form.password}
+                            onChange={(e) => updateField('password', e.target.value)}
+                            className={inputBase}
+                          />
+                          {errores.password && <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.password}</span>}
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-oxford-900 mb-1">Confirmar contraseña</label>
+                          <input
+                            type="password"
+                            required
+                            maxLength={16}
+                            autoComplete="new-password"
+                            placeholder="Repita su contraseña"
+                            value={form.confirmarPassword}
+                            onChange={(e) => updateField('confirmarPassword', e.target.value)}
+                            className={inputBase}
+                          />
+                          {errores.confirmarPassword && (
+                            <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.confirmarPassword}</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                          <div className={`h-full ${strength.color} transition-all duration-300`} style={{ width: strength.pct }} />
+                        </div>
+                        <span className="text-[11px] text-slate-500 mt-1 block">{strength.texto}</span>
+                      </div>
+                    </div>
+
+                    {regError && (
+                      <div className="p-3 rounded-xl bg-coral-50 border border-coral-200 text-coral-700 text-xs flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 text-coral-600 shrink-0" />
+                        <span>{regError}</span>
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={regSubmitting}
+                      className="w-full py-2.5 px-4 rounded-xl bg-clinical-600 hover:bg-clinical-700 disabled:opacity-60 text-white font-bold text-sm transition flex items-center justify-center gap-2 mt-1"
+                    >
+                      {regSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+                      {regSubmitting
+                        ? 'Enviando…'
+                        : tipoRegistro === 'medico'
+                          ? 'Enviar solicitud de médico'
+                          : 'Crear cuenta'}
+                    </button>
+                  </form>
+                </>
               )}
-
-              <button
-                type="submit"
-                disabled={regSubmitting}
-                className="w-full py-2.5 px-4 rounded-xl bg-clinical-600 hover:bg-clinical-700 disabled:opacity-60 text-white font-bold text-sm transition flex items-center justify-center gap-2 mt-1"
-              >
-                {regSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
-                {regSubmitting ? 'Creando cuenta…' : 'Crear cuenta'}
-              </button>
-            </form>
+            </div>
           )}
         </div>
       </div>

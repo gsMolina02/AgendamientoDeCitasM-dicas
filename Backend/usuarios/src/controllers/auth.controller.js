@@ -1,3 +1,4 @@
+const fs = require('fs');
 const { HttpError, firmarToken } = require('@citasmed/compartido');
 const v = require('../utils/validaciones');
 const auth = require('../services/auth.service');
@@ -43,6 +44,49 @@ async function registrarPaciente(req, res) {
 
   res.status(201).json({
     mensaje: `Registro exitoso. Enviamos un código de activación a ${email}. Expira en ${auth.MINUTOS_EXPIRACION_CODIGO} minutos.`,
+    email,
+  });
+}
+
+const limpiarArchivo = (archivo) => (archivo?.path ? fs.promises.unlink(archivo.path).catch(() => {}) : Promise.resolve());
+
+// RF-003: Auto-registro de médico con licencia profesional adjunta (queda pendiente de aprobación).
+async function registrarMedico(req, res) {
+  const email = normalizarEmail(req.body.email);
+  const datos = { ...req.body, email };
+
+  const errores = v.validarRegistroMedico(datos, req.file);
+  if (Object.keys(errores).length) {
+    await limpiarArchivo(req.file);
+    throw new HttpError(400, 'Revise los datos del registro médico', errores);
+  }
+
+  if (await cuentas.existeCuenta(email, datos.cedula)) {
+    await limpiarArchivo(req.file);
+    throw new HttpError(409, 'Ya existe una cuenta registrada con ese correo electrónico o cédula');
+  }
+
+  try {
+    await cuentas.registrarMedico({
+      nombres: String(datos.nombres).trim(),
+      fechaNacimiento: datos.fechaNacimiento,
+      direccion: String(datos.direccion).trim(),
+      cedula: datos.cedula,
+      telefono: datos.telefono,
+      correo: email,
+      password: datos.password,
+      nombreConsultorio: String(datos.nombreConsultorio).trim(),
+      direccionConsultorio: String(datos.direccionConsultorio).trim(),
+      modalidadAtencion: datos.modalidadAtencion,
+      licenciaProfesional: req.file.filename,
+    });
+  } catch (err) {
+    await limpiarArchivo(req.file);
+    throw err;
+  }
+
+  res.status(201).json({
+    mensaje: 'Solicitud enviada correctamente. El administrador revisará su licencia profesional antes de habilitar su cuenta.',
     email,
   });
 }
@@ -162,6 +206,7 @@ async function restablecerContrasena(req, res) {
 
 module.exports = {
   registrarPaciente,
+  registrarMedico,
   verificarCuenta,
   reenviarCodigo,
   login,

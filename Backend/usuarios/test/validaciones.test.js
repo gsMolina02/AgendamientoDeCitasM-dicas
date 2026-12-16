@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { validarCedula, validarPassword, validarEmail, validarRestablecimiento } = require('../src/utils/validaciones');
+const { validarCedula, validarPassword, validarEmail, validarRestablecimiento, validarRegistroMedico } = require('../src/utils/validaciones');
 
 test('cédula ecuatoriana válida', () => {
   assert.strictEqual(validarCedula('1710034065'), true);
@@ -46,4 +46,26 @@ test('recuperación de contraseña: valida correo, código de 6 dígitos y coinc
   assert.ok(errores.email);
   assert.ok(errores.codigo);
   assert.ok(errores.confirmarPassword);
+});
+
+test('registro médico: valida datos profesionales y licencia adjunta (RF-003)', () => {
+  const base = {
+    nombres: 'Dra. Valeria Gómez',
+    fechaNacimiento: '1988-04-12',
+    email: 'valeria@clinica.ec',
+    direccion: 'Av. Amazonas N34-12',
+    cedula: '1710034065',
+    telefono: '0987654321',
+    password: 'Clave#2026',
+    confirmarPassword: 'Clave#2026',
+    nombreConsultorio: 'Consultorio Meditrópoli',
+    direccionConsultorio: 'Av. Mariana de Jesús, Of. 304',
+    modalidadAtencion: 'mixta',
+  };
+  assert.deepStrictEqual(validarRegistroMedico(base, { filename: 'licencia.pdf' }), {});
+
+  const sinLicencia = validarRegistroMedico({ ...base, modalidadAtencion: 'otra', nombreConsultorio: 'A' }, null);
+  assert.ok(sinLicencia.licencia);
+  assert.ok(sinLicencia.modalidadAtencion);
+  assert.ok(sinLicencia.nombreConsultorio);
 });

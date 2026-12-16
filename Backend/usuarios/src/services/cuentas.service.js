@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { sequelize, Persona, Usuario, Rol, Poseer, TokenVerificacion, Paciente, INCLUIR_USUARIO } = require('../models');
+const { sequelize, Persona, Usuario, Rol, Poseer, TokenVerificacion, Paciente, Medico, INCLUIR_USUARIO } = require('../models');
 const auth = require('./auth.service');
 
 // Acceso a las cuentas: arma el usuario completo (persona, roles y perfil de médico).
@@ -40,6 +40,46 @@ async function registrarPaciente({ nombres, fechaNacimiento, direccion, cedula, 
   });
 }
 
+/**
+ * RF-003: crea persona, usuario (pendiente), rol de médico y registro profesional en una
+ * sola transacción. Queda a la espera de aprobación del administrador (RF-006).
+ */
+async function registrarMedico({
+  nombres,
+  fechaNacimiento,
+  direccion,
+  cedula,
+  telefono,
+  correo,
+  password,
+  nombreConsultorio,
+  direccionConsultorio,
+  modalidadAtencion,
+  licenciaProfesional,
+}) {
+  const contrasenaHash = await auth.hashPassword(password);
+  return sequelize.transaction(async (transaction) => {
+    const persona = await Persona.create({ nombresCompletos: nombres, fechaNacimiento, cedula, telefono, direccion }, { transaction });
+    const usuario = await Usuario.create({ personaId: persona.id, correo, contrasenaHash, estado: 'pendiente' }, { transaction });
+    const rol = await Rol.porNombre('medico', transaction);
+    await Poseer.create({ usuarioId: usuario.id, rolId: rol.id }, { transaction });
+    const medico = await Medico.create(
+      {
+        id: usuario.id,
+        nombreConsultorio,
+        direccionConsultorio,
+        modalidadAtencion,
+        licenciaProfesional,
+        estadoSolicitud: 'pendiente',
+      },
+      { transaction }
+    );
+    usuario.persona = persona;
+    usuario.medico = medico;
+    return { usuario, medico };
+  });
+}
+
 // Paciente con cuenta pendiente de verificación, o null.
 async function pacientePendiente(correo) {
   const usuario = await buscarPorCorreo(correo);
@@ -77,6 +117,7 @@ module.exports = {
   existeCuenta,
   nuevoToken,
   registrarPaciente,
+  registrarMedico,
   pacientePendiente,
   tokenVigente,
   activarCuenta,

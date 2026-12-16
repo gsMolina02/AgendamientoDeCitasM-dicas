@@ -9,12 +9,17 @@ export class ApiError extends Error {
 }
 
 export async function api(ruta, { method = 'GET', body, token } = {}) {
-  const headers = { 'Content-Type': 'application/json' };
+  const esFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+  const headers = esFormData ? {} : { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let res;
   try {
-    res = await fetch(`${API_URL}${ruta}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    res = await fetch(`${API_URL}${ruta}`, {
+      method,
+      headers,
+      body: body ? (esFormData ? body : JSON.stringify(body)) : undefined,
+    });
   } catch {
     throw new ApiError(0, { error: 'No se pudo conectar con el servidor' });
   }

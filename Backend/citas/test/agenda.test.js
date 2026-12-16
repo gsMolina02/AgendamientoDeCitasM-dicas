@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { generarBloques, validarConfiguracion, modalidadPermitida, validarCancelacion } = require('../src/utils/agenda');
+const { tiempo } = require('@citasmed/compartido');
+const { generarBloques, validarConfiguracion, modalidadPermitida, validarCancelacion, validarAsistencia } = require('../src/utils/agenda');
 
 const base = {
   diaSemana: 1,
@@ -75,4 +76,22 @@ test('cancelación de cita: rechaza motivo corto, largo, cita cerrada o pasada (
 
   const pasada = { estado: 'agendada', inicio: new Date('2026-12-16T09:00:00Z') };
   assert.ok(validarCancelacion(pasada, 'Motivo válido', ahora).mensaje.includes('inició'));
+});
+
+test('asistencia: permite marcar atendida o inasistencia en citas agendadas del día (RF-005)', () => {
+  const citaHoy = { estado: 'agendada', inicio: tiempo.instante('2026-12-16', '09:00') };
+  assert.strictEqual(validarAsistencia(citaHoy, { estado: 'atendida', observaciones: 'Control normal' }, '2026-12-16'), null);
+  assert.strictEqual(validarAsistencia(citaHoy, { estado: 'inasistencia' }, '2026-12-16'), null);
+});
+
+test('asistencia: rechaza estado inválido, observaciones largas, cita cerrada u otro día (RF-005)', () => {
+  const citaHoy = { estado: 'agendada', inicio: tiempo.instante('2026-12-16', '09:00') };
+  assert.strictEqual(validarAsistencia(citaHoy, { estado: 'cancelada' }, '2026-12-16').campo, 'estado');
+  assert.strictEqual(validarAsistencia(citaHoy, { estado: 'atendida', observaciones: 'x'.repeat(1001) }, '2026-12-16').campo, 'observaciones');
+
+  const atendida = { estado: 'atendida', inicio: tiempo.instante('2026-12-16', '09:00') };
+  assert.ok(validarAsistencia(atendida, { estado: 'inasistencia' }, '2026-12-16').mensaje.includes('agendadas'));
+
+  const otroDia = { estado: 'agendada', inicio: tiempo.instante('2026-12-17', '09:00') };
+  assert.ok(validarAsistencia(otroDia, { estado: 'atendida' }, '2026-12-16').mensaje.includes('hoy'));
 });

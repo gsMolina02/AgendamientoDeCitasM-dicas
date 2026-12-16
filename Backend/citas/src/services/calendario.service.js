@@ -36,7 +36,7 @@ function validarRango(desde, hasta) {
 async function ocupacion(medicoId, desde, hasta) {
   const rango = { [Op.gte]: t.instante(desde, '00:00'), [Op.lt]: t.instante(t.sumarDias(hasta, 1), '00:00') };
   const [citas, reservas] = await Promise.all([
-    Cita.findAll({ where: { medicoId, estado: 'agendada', inicio: rango } }),
+    Cita.findAll({ where: { medicoId, estado: { [Op.in]: ['agendada', 'atendida', 'inasistencia'] }, inicio: rango } }),
     BloqueHorario.findAll({ where: { medicoId, inicio: rango, expiraEn: { [Op.gt]: new Date() } } }),
   ]);
   return {

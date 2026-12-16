@@ -3,7 +3,13 @@ const { Op, UniqueConstraintError } = require('sequelize');
 const { HttpError, tiempo } = require('@citasmed/compartido');
 const env = require('../config');
 const { sequelize, Cita, BloqueHorario, AgenteIA, Reagendamiento, CitaCancelada } = require('../models');
-const { modalidadPermitida, validarMotivoCancelacion, validarCancelacion } = require('../utils/agenda');
+const {
+  modalidadPermitida,
+  validarMotivoCancelacion,
+  validarCancelacion,
+  validarDatosAsistencia,
+  validarAsistencia,
+} = require('../utils/agenda');
 const { bloqueEn } = require('./calendario.service');
 const { medicoActivo, citasPublicas } = require('./personas');
 const { notificarCita } = require('./notificaciones.cliente');
@@ -243,6 +249,34 @@ async function cancelarCita(usuario, citaId, { motivo } = {}) {
   return (await citasPublicas([actualizada]))[0];
 }
 
+/**
+ * RF-005: registra la asistencia del paciente (atendida o inasistencia) en una cita
+ * propia del médico programada para el día actual, con observaciones opcionales.
+ */
+async function registrarAsistencia(medicoId, citaId, { estado, observaciones } = {}) {
+  const id = Number(citaId);
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Identificador de cita inválido');
+
+  const errorDatos = validarDatosAsistencia({ estado, observaciones });
+  if (errorDatos) throw new HttpError(400, errorDatos.mensaje, { [errorDatos.campo]: errorDatos.mensaje });
+
+  const obs = observaciones !== undefined && observaciones !== null ? String(observaciones).trim() || null : null;
+
+  await sequelize.transaction(async (transaction) => {
+    const cita = await Cita.findOne({ where: { id, medicoId }, transaction, lock: transaction.LOCK.UPDATE });
+    if (!cita) throw new HttpError(404, 'Cita no encontrada');
+
+    const error = validarAsistencia(cita, { estado, observaciones }, tiempo.hoyLocal());
+    if (error) {
+      throw new HttpError(400, error.mensaje, error.campo ? { [error.campo]: error.mensaje } : undefined);
+    }
+
+    await cita.update({ estado, observaciones: obs }, { transaction });
+  });
+
+  return obtenerCita(id);
+}
+
 module.exports = {
   crearReserva,
   liberarReserva,
@@ -251,6 +285,7 @@ module.exports = {
   misCitas,
   reagendarCita,
   cancelarCita,
+  registrarAsistencia,
   limpiarReservasVencidas,
   MSG_OCUPADO,
 };

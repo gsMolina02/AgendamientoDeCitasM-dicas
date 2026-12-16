@@ -1,5 +1,5 @@
 // Reglas puras del calendario laboral (RF-004). No acceden a la base de datos.
-const { esHora, aMinutos, deMinutos } = require('@citasmed/compartido').tiempo;
+const { esHora, aMinutos, deMinutos, partesLocales } = require('@citasmed/compartido').tiempo;
 
 const MODALIDADES = ['presencial', 'virtual', 'mixta'];
 const LIMITES = { duracion: [10, 120], descanso: [0, 60] };
@@ -117,12 +117,38 @@ function validarCancelacion(cita, motivo, ahora = new Date()) {
   return null;
 }
 
+// Reglas puras de asistencia (RF-005).
+const ESTADOS_ASISTENCIA = ['atendida', 'inasistencia'];
+
+function validarDatosAsistencia({ estado, observaciones } = {}) {
+  if (!ESTADOS_ASISTENCIA.includes(estado)) {
+    return { campo: 'estado', mensaje: 'Indique si la cita fue atendida o inasistencia' };
+  }
+  if (observaciones !== undefined && observaciones !== null && String(observaciones).trim().length > 1000) {
+    return { campo: 'observaciones', mensaje: 'Las observaciones no pueden superar 1000 caracteres' };
+  }
+  return null;
+}
+
+function validarAsistencia(cita, datos, fechaHoy) {
+  const errorDatos = validarDatosAsistencia(datos);
+  if (errorDatos) return errorDatos;
+  if (cita.estado !== 'agendada') return { mensaje: 'Solo se puede registrar asistencia en citas agendadas' };
+  if (partesLocales(new Date(cita.inicio)).fecha !== fechaHoy) {
+    return { mensaje: 'Solo se puede registrar asistencia en citas programadas para hoy' };
+  }
+  return null;
+}
+
 module.exports = {
   MODALIDADES,
+  ESTADOS_ASISTENCIA,
   generarBloques,
   validarDia,
   validarConfiguracion,
   modalidadPermitida,
   validarMotivoCancelacion,
   validarCancelacion,
+  validarDatosAsistencia,
+  validarAsistencia,
 };

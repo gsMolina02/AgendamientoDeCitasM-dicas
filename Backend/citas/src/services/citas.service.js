@@ -281,6 +281,62 @@ async function registrarAsistencia(medicoId, citaId, { estado, observaciones } =
   return obtenerCita(id);
 }
 
+// RF-013: conteo de citas futuras agendadas por paciente y por médico (ruta interna).
+async function contarAgendadasFuturas() {
+  const ahora = new Date();
+  const citas = await Cita.findAll({
+    attributes: ['pacienteId', 'medicoId'],
+    where: { estado: 'agendada', inicio: { [Op.gt]: ahora } },
+    raw: true,
+  });
+  const paciente = {};
+  const medico = {};
+  for (const c of citas) {
+    paciente[c.pacienteId] = (paciente[c.pacienteId] || 0) + 1;
+    medico[c.medicoId] = (medico[c.medicoId] || 0) + 1;
+  }
+  return { paciente, medico };
+}
+
+// RF-013: cancela automáticamente las citas futuras de una cuenta dada de baja y notifica a los afectados.
+async function cancelarCitasPorBaja({ usuarioId, rol, motivo } = {}) {
+  const id = Number(usuarioId);
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Identificador de usuario inválido');
+  if (!['paciente', 'medico'].includes(rol)) return { canceladas: 0 };
+
+  const motivoTexto = `Cuenta dada de baja por el administrador${motivo ? `: ${String(motivo).trim()}` : ''}`.slice(0, 500);
+  const campo = rol === 'medico' ? 'medicoId' : 'pacienteId';
+  const ahora = new Date();
+
+  const idsCanceladas = await sequelize.transaction(async (transaction) => {
+    const pendientes = await Cita.findAll({
+      where: { [campo]: id, estado: 'agendada', inicio: { [Op.gt]: ahora } },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+
+    await BloqueHorario.destroy({ where: { [campo]: id }, transaction });
+
+    for (const cita of pendientes) {
+      await cita.update({ estado: 'cancelada' }, { transaction });
+      await CitaCancelada.create(
+        { citaId: cita.id, motivo: motivoTexto, canceladaPor: rol },
+        { transaction }
+      );
+    }
+    return pendientes.map((c) => c.id);
+  });
+
+  if (idsCanceladas.length) {
+    const actualizadas = await Cita.findAll({ where: { id: { [Op.in]: idsCanceladas } }, include: conCancelacion });
+    for (const cita of actualizadas) {
+      notificarCita(cita, 'cancelacion');
+    }
+  }
+
+  return { canceladas: idsCanceladas.length };
+}
+
 module.exports = {
   crearReserva,
   liberarReserva,
@@ -290,6 +346,8 @@ module.exports = {
   reagendarCita,
   cancelarCita,
   registrarAsistencia,
+  contarAgendadasFuturas,
+  cancelarCitasPorBaja,
   limpiarReservasVencidas,
   MSG_OCUPADO,
 };

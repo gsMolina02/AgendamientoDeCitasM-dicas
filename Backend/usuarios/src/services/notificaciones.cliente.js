@@ -51,4 +51,23 @@ async function enviarResolucionMedico(usuario, { decision, observacion }) {
   }
 }
 
-module.exports = { enviarCodigoActivacion, enviarCodigoRecuperacion, enviarResolucionMedico };
+async function enviarEstadoCuenta(usuario, { estado, motivo }) {
+  try {
+    await notificaciones('/internal/correos/estado-cuenta', {
+      method: 'POST',
+      body: {
+        usuarioId: usuario.id,
+        nombres: usuario.nombres,
+        email: usuario.correo,
+        estado,
+        motivo: motivo || null,
+      },
+    });
+    return true;
+  } catch (err) {
+    console.error('[usuarios] No se pudo enviar la notificación de estado de cuenta:', err.message);
+    return false;
+  }
+}
+
+module.exports = { enviarCodigoActivacion, enviarCodigoRecuperacion, enviarResolucionMedico, enviarEstadoCuenta };

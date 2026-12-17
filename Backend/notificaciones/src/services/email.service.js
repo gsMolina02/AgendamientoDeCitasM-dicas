@@ -108,4 +108,36 @@ function enviarResolucionMedico(usuario, { decision, observacion }) {
   });
 }
 
-module.exports = { enviarCorreo, enviarCodigoActivacion, enviarCodigoRecuperacion, enviarResolucionMedico, escapar };
+function enviarCambioEstadoCuenta(usuario, { estado, motivo }) {
+  const nombre = escapar(usuario.nombres);
+  if (estado === 'inactiva') {
+    const motivoHtml = motivo ? `<p><b>Motivo:</b> ${escapar(motivo)}</p>` : '';
+    const motivoTxt = motivo ? `\nMotivo: ${motivo}\n` : '';
+    return enviarCorreo({
+      to: usuario.email,
+      subject: 'CitasMed - Tu cuenta ha sido desactivada',
+      text: `Hola ${usuario.nombres},\n\nTe informamos que tu cuenta en CitasMed ha sido desactivada por el administrador.${motivoTxt}\nSi tenías citas futuras agendadas, fueron canceladas automáticamente. Si consideras que se trata de un error, comunícate con administración.`,
+      html: `<p>Hola <b>${nombre}</b>,</p>
+             <p>Te informamos que tu cuenta en <b>MedGeneral / CitasMed</b> ha sido <b>desactivada</b> por el administrador.</p>
+             ${motivoHtml}
+             <p>Si tenías citas futuras agendadas, fueron canceladas automáticamente. Si necesitas más información, comunícate con administración.</p>`,
+    });
+  }
+
+  return enviarCorreo({
+    to: usuario.email,
+    subject: 'CitasMed - Tu cuenta ha sido reactivada',
+    text: `Hola ${usuario.nombres},\n\nTe informamos que tu cuenta en CitasMed ha sido reactivada. Ya puedes iniciar sesión nuevamente.`,
+    html: `<p>Hola <b>${nombre}</b>,</p>
+           <p>Te informamos que tu cuenta en <b>MedGeneral / CitasMed</b> ha sido <b>reactivada</b>. Ya puedes iniciar sesión nuevamente.</p>`,
+  });
+}
+
+module.exports = {
+  enviarCorreo,
+  enviarCodigoActivacion,
+  enviarCodigoRecuperacion,
+  enviarResolucionMedico,
+  enviarCambioEstadoCuenta,
+  escapar,
+};

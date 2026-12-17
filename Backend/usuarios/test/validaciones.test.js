@@ -7,6 +7,7 @@ const {
   validarRestablecimiento,
   validarRegistroMedico,
   validarResolucionMedico,
+  validarCambioEstadoUsuario,
 } = require('../src/utils/validaciones');
 const { esPdfValido } = require('../src/middlewares/licencia');
 const { crearControlIntentos } = require('../src/utils/intentosLogin');
@@ -118,4 +119,14 @@ test('resolución de solicitud médica: valida decisión y observación obligato
   assert.ok(validarResolucionMedico({ decision: 'subsanar', observacion: 'ok' }).observacion);
   assert.ok(validarResolucionMedico({ decision: 'rechazar', observacion: '' }).observacion);
   assert.ok(validarResolucionMedico({ decision: 'aprobar', observacion: 'x'.repeat(256) }).observacion);
+});
+
+test('baja lógica de cuenta: impide auto-baja y exige motivo al desactivar (RF-013)', () => {
+  assert.deepStrictEqual(validarCambioEstadoUsuario({ estado: 'inactiva', motivo: 'Incumplimiento reiterado' }), {});
+  assert.deepStrictEqual(validarCambioEstadoUsuario({ estado: 'activa' }), {});
+
+  assert.ok(validarCambioEstadoUsuario({ estado: 'inactiva', motivo: 'Motivo válido', esPropia: true }).estado);
+  assert.ok(validarCambioEstadoUsuario({ estado: 'inactiva', motivo: 'abc' }).motivo);
+  assert.ok(validarCambioEstadoUsuario({ estado: 'inactiva', motivo: 'x'.repeat(256) }).motivo);
+  assert.ok(validarCambioEstadoUsuario({ estado: 'pendiente' }).estado);
 });

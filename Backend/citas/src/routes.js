@@ -1,6 +1,7 @@
 const { Router } = require('express');
-const { asyncHandler, crearAutenticar, permitirRoles } = require('@citasmed/compartido');
+const { asyncHandler, crearAutenticar, permitirRoles, soloServicios } = require('@citasmed/compartido');
 const ctrl = require('./controllers/agenda.controller');
+const citasService = require('./services/citas.service');
 const { usuarios } = require('./services/personas');
 
 // El JWT se valida aquí y la cuenta se confirma con el servicio de Usuarios (caché de 30 s).
@@ -35,4 +36,10 @@ publicas.put('/admin/agente', admin, asyncHandler(ctrl.guardarConfigAgente)); //
 // Pendientes (Daniela):
 //   RF-007 GET   /reportes/...              -> MS4 Reportes (Python/FastAPI)
 
-module.exports = { publicas, autenticar };
+// Rutas internas (solo otros microservicios, ej. MS1 al dar de baja cuentas en RF-013)
+const internas = Router();
+internas.use(soloServicios);
+internas.get('/citas/conteo-agendadas', asyncHandler(async (_req, res) => res.json(await citasService.contarAgendadasFuturas())));
+internas.post('/citas/cancelar-por-baja', asyncHandler(async (req, res) => res.json(await citasService.cancelarCitasPorBaja(req.body))));
+
+module.exports = { publicas, internas, autenticar };

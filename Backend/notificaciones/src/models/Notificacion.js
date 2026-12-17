@@ -1,7 +1,7 @@
 const { DataTypes, fn } = require('sequelize');
 const sequelize = require('../db');
 
-const TIPOS = ['activacion', 'recuperacion', 'solicitud_medico', 'confirmacion', 'cancelacion', 'reagendamiento', 'recordatorio'];
+const TIPOS = ['activacion', 'recuperacion', 'solicitud_medico', 'estado_cuenta', 'confirmacion', 'cancelacion', 'reagendamiento', 'recordatorio'];
 const ESTADOS = ['pendiente', 'enviado', 'fallido'];
 
 // Bitácora de cada correo enviado (RF-010). citaId y usuarioId son referencias lógicas a otros servicios.

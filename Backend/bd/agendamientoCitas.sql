@@ -272,7 +272,7 @@ create table notificaciones.notificacion
    error                   text,
    fecha_creacion          timestamptz not null default now(),
    fecha_envio             timestamptz,
-   constraint notificacion_tipo_valido check (tipo_evento in ('activacion', 'recuperacion', 'solicitud_medico', 'confirmacion', 'cancelacion', 'reagendamiento', 'recordatorio')),
+   constraint notificacion_tipo_valido check (tipo_evento in ('activacion', 'recuperacion', 'solicitud_medico', 'estado_cuenta', 'confirmacion', 'cancelacion', 'reagendamiento', 'recordatorio')),
    constraint notificacion_estado_valido check (estado_envio in ('pendiente', 'enviado', 'fallido'))
 );
 create index notificacion_cita on notificaciones.notificacion (cita_id);

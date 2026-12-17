@@ -96,6 +96,25 @@ function validarResolucionMedico({ decision, observacion } = {}) {
   return errores;
 }
 
+// RF-013: validación del cambio de estado (baja lógica o reactivación) de una cuenta.
+function validarCambioEstadoUsuario({ estado, motivo, esPropia = false } = {}) {
+  const errores = {};
+  if (!['inactiva', 'activa'].includes(estado)) {
+    errores.estado = 'Indique si desea desactivar (inactiva) o reactivar (activa) la cuenta';
+  }
+  if (esPropia && estado === 'inactiva') {
+    errores.estado = 'No puede dar de baja su propia cuenta de administrador';
+  }
+  const texto = motivo !== undefined && motivo !== null ? String(motivo).trim() : '';
+  if (estado === 'inactiva' && texto.length < 5) {
+    errores.motivo = 'Indique el motivo de la baja lógica (mínimo 5 caracteres)';
+  }
+  if (texto.length > 255) {
+    errores.motivo = 'El motivo no puede superar 255 caracteres';
+  }
+  return errores;
+}
+
 module.exports = {
   MSG_PASSWORD,
   DECISIONES_MEDICO,
@@ -107,4 +126,5 @@ module.exports = {
   validarRestablecimiento,
   validarRegistroMedico,
   validarResolucionMedico,
+  validarCambioEstadoUsuario,
 };

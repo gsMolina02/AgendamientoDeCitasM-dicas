@@ -3,6 +3,7 @@ const { asyncHandler, crearAutenticar, permitirRoles, soloServicios } = require(
 const cuentas = require('./services/cuentas.service');
 const auth = require('./controllers/auth.controller');
 const adminMedicos = require('./controllers/adminMedicos.controller');
+const adminUsuarios = require('./controllers/adminUsuarios.controller');
 const internos = require('./controllers/internos.controller');
 const { subirLicencia } = require('./middlewares/licencia');
 
@@ -25,8 +26,9 @@ publicas.get('/admin/medicos', autenticar, permitirRoles('admin'), asyncHandler(
 publicas.get('/admin/medicos/:id/licencia', autenticar, permitirRoles('admin'), asyncHandler(adminMedicos.verLicencia));
 publicas.patch('/admin/medicos/:id', autenticar, permitirRoles('admin'), asyncHandler(adminMedicos.resolver));
 
-// Pendiente (Daniela):
-//   RF-013 /admin/usuarios -> usuario.estado = 'inactiva', motivo_baja, fecha_baja, dado_de_baja_por
+// RF-013: gestión y baja lógica de cuentas.
+publicas.get('/admin/usuarios', autenticar, permitirRoles('admin'), asyncHandler(adminUsuarios.listar));
+publicas.patch('/admin/usuarios/:id/estado', autenticar, permitirRoles('admin'), asyncHandler(adminUsuarios.cambiarEstado));
 
 // Rutas internas (solo otros microservicios)
 const internas = Router();

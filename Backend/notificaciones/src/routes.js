@@ -30,6 +30,10 @@ internas.post(
   asyncHandler(async (req, res) => res.json({ enviado: await servicio.enviarResolucionMedico(req.body) }))
 );
 internas.post(
+  '/correos/estado-cuenta',
+  asyncHandler(async (req, res) => res.json({ enviado: await servicio.enviarEstadoCuenta(req.body) }))
+);
+internas.post(
   '/citas',
   asyncHandler(async (req, res) => {
     servicio.notificarCita(req.body);

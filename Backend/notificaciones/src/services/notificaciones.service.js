@@ -2,7 +2,13 @@ const { Op, fn, col } = require('sequelize');
 const { HttpError } = require('@citasmed/compartido');
 const env = require('../config');
 const Notificacion = require('../models/Notificacion');
-const { enviarCorreo, enviarCodigoActivacion, enviarCodigoRecuperacion, enviarResolucionMedico: enviarCorreoResolucion } = require('./email.service');
+const {
+  enviarCorreo,
+  enviarCodigoActivacion,
+  enviarCodigoRecuperacion,
+  enviarResolucionMedico: enviarCorreoResolucion,
+  enviarCambioEstadoCuenta: enviarCorreoEstadoCuenta,
+} = require('./email.service');
 const { correoCita } = require('../templates/correoCita');
 
 const INTENTOS = 3;
@@ -139,6 +145,30 @@ async function enviarResolucionMedico({ usuarioId, nombres, email, decision, obs
   return r.enviado;
 }
 
+// RF-013: notificación al usuario cuando su cuenta es dada de baja o reactivada.
+async function enviarEstadoCuenta({ usuarioId, nombres, email, estado, motivo }) {
+  if (!email || !nombres || !['inactiva', 'activa'].includes(estado)) {
+    throw new HttpError(400, 'Datos de estado de cuenta incompletos');
+  }
+  const r = await enviarCorreoEstadoCuenta({ nombres, email }, { estado, motivo });
+  const asunto = estado === 'inactiva' ? 'CitasMed - Tu cuenta ha sido desactivada' : 'CitasMed - Tu cuenta ha sido reactivada';
+  try {
+    await Notificacion.create({
+      usuarioId: usuarioId || null,
+      tipo: 'estado_cuenta',
+      destinatario: email,
+      asunto,
+      estado: r.enviado ? 'enviado' : 'fallido',
+      intentos: 1,
+      enviadoEn: r.enviado ? new Date() : null,
+      error: r.enviado ? null : r.error,
+    });
+  } catch (err) {
+    console.error('[notificaciones] Bitácora estado de cuenta:', err.message);
+  }
+  return r.enviado;
+}
+
 // Bitácora para el administrador: GET /api/notificaciones
 async function listar({ estado, tipo, citaId, limite = 50 } = {}) {
   const where = {};
@@ -159,4 +189,13 @@ async function listar({ estado, tipo, citaId, limite = 50 } = {}) {
   return { resumen24h: resumen, notificaciones: filas.map((n) => n.toJSON()) };
 }
 
-module.exports = { notificarCita, procesarCita, enviarActivacion, enviarRecuperacion, enviarResolucionMedico, listar, plantilla };
+module.exports = {
+  notificarCita,
+  procesarCita,
+  enviarActivacion,
+  enviarRecuperacion,
+  enviarResolucionMedico,
+  enviarEstadoCuenta,
+  listar,
+  plantilla,
+};

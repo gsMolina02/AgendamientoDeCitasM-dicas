@@ -28,8 +28,12 @@ async function verificarFirmaPdf(rutaArchivo) {
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => {
-    fs.mkdirSync(DIRECTORIO_LICENCIAS, { recursive: true });
-    cb(null, DIRECTORIO_LICENCIAS);
+    try {
+      fs.mkdirSync(DIRECTORIO_LICENCIAS, { recursive: true });
+      cb(null, DIRECTORIO_LICENCIAS);
+    } catch (err) {
+      cb(err);
+    }
   },
   filename: (_req, file, cb) => {
     const ext = path.extname(file.originalname || '').toLowerCase();

@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { tiempo } = require('@citasmed/compartido');
-const { generarBloques, validarConfiguracion, modalidadPermitida, validarCancelacion, validarAsistencia } = require('../src/utils/agenda');
+const { generarBloques, validarConfiguracion, modalidadPermitida, haySolapamiento, validarCancelacion, validarAsistencia } = require('../src/utils/agenda');
 
 const base = {
   diaSemana: 1,
@@ -57,6 +57,15 @@ test('modalidad del bloque frente a la pedida por el paciente', () => {
   assert.strictEqual(modalidadPermitida('mixta', 'virtual'), true);
   assert.strictEqual(modalidadPermitida('presencial', 'presencial'), true);
   assert.strictEqual(modalidadPermitida('presencial', 'virtual'), false);
+});
+
+test('detección de solapamiento de horarios del mismo paciente', () => {
+  const a1 = new Date('2026-12-18T13:00:00Z');
+  const a2 = new Date('2026-12-18T13:30:00Z');
+  assert.strictEqual(haySolapamiento(a1, a2, a1, a2), true);
+  assert.strictEqual(haySolapamiento(a1, a2, new Date('2026-12-18T13:15:00Z'), new Date('2026-12-18T13:45:00Z')), true);
+  assert.strictEqual(haySolapamiento(a1, a2, a2, new Date('2026-12-18T14:00:00Z')), false); // contiguas sí se permiten
+  assert.strictEqual(haySolapamiento(a1, a2, new Date('2026-12-18T15:00:00Z'), new Date('2026-12-18T15:30:00Z')), false);
 });
 
 test('cancelación de cita: acepta motivo válido respetando antelación mínima (RF-009 / RN-07)', () => {

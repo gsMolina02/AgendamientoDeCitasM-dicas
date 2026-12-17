@@ -183,14 +183,14 @@ export default function MisCitas() {
   }
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200">
-      <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="bg-white rounded-[26px] border border-stone-200/90 shadow-sm overflow-hidden">
+      <div className="p-5 sm:p-6 border-b border-stone-100 bg-[#FBF9F5]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="font-bold text-base text-oxford-900">Mis citas</h3>
-          <p className="text-xs text-slate-400">Revise sus consultas programadas, acceda a sus enlaces o cancele un turno.</p>
+          <h3 className="font-display text-lg font-semibold text-[#0B2B26]">Mis citas</h3>
+          <p className="text-xs text-stone-500">Revise sus consultas programadas, acceda a sus enlaces o cancele un turno.</p>
         </div>
 
-        <div className="inline-flex p-0.5 rounded-xl bg-slate-100 border border-slate-200 self-start sm:self-auto flex-wrap">
+        <div className="inline-flex p-1 rounded-2xl bg-stone-200/60 border border-stone-200/80 self-start sm:self-auto flex-wrap">
           {FILTROS.map((f) => {
             const activo = filtro === f.id;
             return (
@@ -198,12 +198,12 @@ export default function MisCitas() {
                 key={f.id}
                 type="button"
                 onClick={() => setFiltro(f.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs transition flex items-center gap-1.5 ${
-                  activo ? 'bg-white text-oxford-900 font-bold shadow-sm' : 'text-slate-500 hover:text-oxford-900'
+                className={`px-3.5 py-1.5 rounded-xl text-xs transition flex items-center gap-1.5 ${
+                  activo ? 'bg-[#0B2B26] text-white font-bold shadow-sm' : 'text-stone-600 hover:text-[#0B2B26]'
                 }`}
               >
                 <span>{f.label}</span>
-                <span className={`text-[10px] tabular-nums ${activo ? 'text-clinical-700' : 'text-slate-400'}`}>
+                <span className={`text-[10px] tabular-nums ${activo ? 'text-clinical-300' : 'text-stone-400'}`}>
                   {conteos[f.id]}
                 </span>
               </button>
@@ -250,19 +250,19 @@ export default function MisCitas() {
               return (
                 <article
                   key={cita.id}
-                  className="rounded-xl border border-slate-200 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-slate-300 transition"
+                  className="rounded-[22px] bg-[#FBF8F1]/65 hover:bg-white border border-stone-200/90 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-clinical-400/70 hover:shadow-md hover:shadow-[#0B2B26]/[0.05] transition"
                 >
                   <div className="flex items-start gap-4 min-w-0">
                     <div
-                      className={`shrink-0 w-14 py-2 rounded-xl border text-center ${
+                      className={`shrink-0 w-16 py-2.5 rounded-2xl border text-center ${
                         cita.estado === 'agendada'
-                          ? 'bg-oxford-900 border-oxford-900 text-white'
-                          : 'bg-slate-50 border-slate-200 text-slate-500'
+                          ? 'bg-[#0B2B26] border-[#0B2B26] text-white shadow-sm'
+                          : 'bg-stone-100 border-stone-200 text-stone-500'
                       }`}
                     >
                       <div className="text-[10px] font-semibold uppercase">{f.semana}</div>
-                      <div className="text-lg font-bold leading-tight">{f.dia}</div>
-                      <div className={`text-[10px] uppercase ${cita.estado === 'agendada' ? 'text-clinical-300' : 'text-slate-400'}`}>
+                      <div className="font-display text-xl font-semibold leading-tight">{f.dia}</div>
+                      <div className={`text-[10px] uppercase ${cita.estado === 'agendada' ? 'text-clinical-300' : 'text-stone-400'}`}>
                         {f.mes}
                       </div>
                     </div>

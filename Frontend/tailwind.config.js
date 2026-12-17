@@ -32,10 +32,11 @@ export default {
           500: '#F43F5E',
           600: '#E11D48',
         },
-        canvas: '#F8FAFC',
+        canvas: '#F4F1EA',
       },
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', '"Inter"', 'system-ui', 'sans-serif'],
+        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+        display: ['"Fraunces"', 'Georgia', 'serif'],
       },
     },
   },

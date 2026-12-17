@@ -38,24 +38,24 @@ export default function AppNavbar({ tabs = [], activeTab, onSelectTab }) {
   }
 
   return (
-    <nav className="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+    <nav className="bg-[#FBF9F5]/90 backdrop-blur-md border-b border-stone-200/90 sticky top-0 z-40">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 xl:px-10 h-16 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-oxford-900 text-clinical-400 flex items-center justify-center shadow-sm shrink-0">
+          <div className="w-9 h-9 rounded-2xl bg-[#0B2B26] text-clinical-300 flex items-center justify-center shadow-sm shrink-0">
             <HeartPulse className="w-5 h-5" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="font-extrabold text-sm text-oxford-900">MedGeneral</span>
-              <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${meta.badgeClass}`}>
+              <span className="font-extrabold text-sm text-[#0B2B26] tracking-tight">MedGeneral</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${meta.badgeClass}`}>
                 {meta.badge}
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 hidden sm:block truncate">{meta.subtitle}</p>
+            <p className="text-[11px] text-stone-500 hidden sm:block truncate">{meta.subtitle}</p>
           </div>
         </div>
 
-        <div className="hidden md:flex items-center gap-1.5">
+        <div className="hidden md:flex items-center gap-1 p-1 rounded-2xl bg-stone-200/60 border border-stone-200/80">
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -63,15 +63,19 @@ export default function AppNavbar({ tabs = [], activeTab, onSelectTab }) {
                 key={tab.id}
                 type="button"
                 onClick={() => onSelectTab?.(tab.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs transition flex items-center gap-1.5 ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs transition flex items-center gap-1.5 ${
                   active
-                    ? 'font-bold text-oxford-900 bg-slate-100'
-                    : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-oxford-900'
+                    ? 'font-bold text-white bg-[#0B2B26] shadow-sm'
+                    : 'font-medium text-stone-600 hover:text-[#0B2B26] hover:bg-white/70'
                 }`}
               >
                 {tab.label}
                 {typeof tab.badge === 'number' && tab.badge > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-clinical-100 text-clinical-700">
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                      active ? 'bg-clinical-400 text-[#0B2B26]' : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
                     {tab.badge}
                   </span>
                 )}
@@ -80,16 +84,16 @@ export default function AppNavbar({ tabs = [], activeTab, onSelectTab }) {
           })}
         </div>
 
-        <div className="flex items-center gap-3 pl-3 border-l border-slate-200 shrink-0">
+        <div className="flex items-center gap-3 pl-3 border-l border-stone-200 shrink-0">
           <div className="text-right hidden sm:block">
-            <div className="text-xs font-bold text-oxford-900 max-w-[180px] truncate">{usuario?.nombres}</div>
-            <div className="text-[10px] text-slate-500">{meta.roleDesc}</div>
+            <div className="text-xs font-bold text-[#0B2B26] max-w-[180px] truncate">{usuario?.nombres}</div>
+            <div className="text-[10px] text-stone-500">{meta.roleDesc}</div>
           </div>
           <button
             type="button"
             onClick={salir}
             title="Cerrar sesión"
-            className="p-2 rounded-xl text-slate-400 hover:text-coral-600 hover:bg-coral-50 transition"
+            className="p-2 rounded-xl text-stone-400 hover:text-coral-600 hover:bg-coral-50 transition"
           >
             <LogOut className="w-4 h-4" />
           </button>

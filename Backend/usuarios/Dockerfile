@@ -19,6 +19,7 @@ RUN npm ci --omit=dev --workspace=@citasmed/usuarios --include-workspace-root=fa
 
 COPY compartido/*.js compartido/
 COPY usuarios/src usuarios/src
+RUN mkdir -p /app/usuarios/uploads/licencias && chown -R node:node /app/usuarios/uploads
 
 USER node
 EXPOSE 4001

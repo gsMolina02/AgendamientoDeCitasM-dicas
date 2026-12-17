@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { AlertCircle, Check, CheckCircle2, HeartPulse, Loader2, Mail, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, Loader2, Mail, ShieldCheck } from 'lucide-react';
 import { api } from '../api/client';
 import { useToast } from '../context/ToastContext';
+import AuthShell from '../components/AuthShell';
 
 const inputBase =
   'w-full px-3 py-2.5 text-sm rounded-xl bg-white border border-slate-300 text-oxford-900 placeholder-slate-400 focus:border-clinical-600 focus:ring-2 focus:ring-clinical-500/20 outline-none transition';
@@ -50,18 +51,8 @@ export default function Verificar() {
   }
 
   return (
-    <section className="flex-1 bg-slate-50 flex flex-col items-center justify-center p-4 sm:p-6 min-h-screen">
-      <div className="max-w-md w-full">
-        <div className="flex flex-col items-center text-center mb-6">
-          <div className="w-11 h-11 rounded-xl bg-oxford-900 text-clinical-400 flex items-center justify-center shadow-sm mb-3">
-            <HeartPulse className="w-6 h-6" />
-          </div>
-          <span className="font-extrabold text-base tracking-tight text-oxford-900">MedGeneral</span>
-          <span className="text-xs text-slate-500 mt-0.5">Verificación de cuenta</span>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
-          <div className="flex items-center gap-3 mb-5">
+    <AuthShell subtitulo="Verificación de cuenta">
+      <div className="flex items-center gap-3 mb-5">
             <div className="w-10 h-10 rounded-xl bg-clinical-50 border border-clinical-200 text-clinical-700 flex items-center justify-center shrink-0">
               {activada ? <CheckCircle2 className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />}
             </div>
@@ -161,8 +152,6 @@ export default function Verificar() {
               </div>
             </form>
           )}
-        </div>
-      </div>
-    </section>
+    </AuthShell>
   );
 }

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { normalizarHistorial, textoDe, MAX_HISTORIAL } = require('../src/utils/historial');
+const { normalizarHistorial, textoDe, validarConfigAgente, MAX_HISTORIAL } = require('../src/utils/historial');
 
 test('convierte el historial del chat al formato de la Messages API', () => {
   const r = normalizarHistorial([{ rol: 'paciente', texto: 'Hola' }, { rol: 'asistente', texto: '¿Qué cita?' }], 'La del lunes');
@@ -31,4 +31,45 @@ test('limita la longitud del historial y de cada mensaje', () => {
 test('extrae solo el texto de la respuesta del modelo', () => {
   const contenido = [{ type: 'thinking', thinking: '' }, { type: 'text', text: 'Primera' }, { type: 'tool_use', id: 't1' }, { type: 'text', text: 'Segunda ' }];
   assert.strictEqual(textoDe(contenido), 'Primera\nSegunda');
+});
+
+test('configuración del agente: acepta parámetros dentro de los rangos permitidos (RF-012)', () => {
+  const rangos = { horasMinimasAntelacion: [1, 168], opcionesPropuestas: [2, 3], diasBusqueda: [1, 60] };
+  const { datos, errores } = validarConfigAgente(
+    {
+      activo: true,
+      horasMinimasAntelacion: 24,
+      opcionesPropuestas: 3,
+      diasBusqueda: 14,
+      mensajeBienvenida: 'Hola, ¿en qué puedo ayudarle?',
+    },
+    rangos
+  );
+  assert.deepStrictEqual(errores, {});
+  assert.deepStrictEqual(datos, {
+    activo: true,
+    horasMinimasAntelacion: 24,
+    opcionesPropuestas: 3,
+    diasBusqueda: 14,
+    mensajeBienvenida: 'Hola, ¿en qué puedo ayudarle?',
+  });
+});
+
+test('configuración del agente: rechaza valores fuera de rango y campos inválidos (RF-012)', () => {
+  const rangos = { horasMinimasAntelacion: [1, 168], opcionesPropuestas: [2, 3], diasBusqueda: [1, 60] };
+  const { errores } = validarConfigAgente(
+    {
+      activo: 'si',
+      horasMinimasAntelacion: 0,
+      opcionesPropuestas: 5,
+      diasBusqueda: 2.5,
+      mensajeBienvenida: 'Hi',
+    },
+    rangos
+  );
+  assert.ok(errores.activo);
+  assert.ok(errores.horasMinimasAntelacion);
+  assert.ok(errores.opcionesPropuestas);
+  assert.ok(errores.diasBusqueda);
+  assert.ok(errores.mensajeBienvenida);
 });

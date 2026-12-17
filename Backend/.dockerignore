@@ -8,3 +8,7 @@ lcov.info
 scripts
 bd
 e2e
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache

@@ -1,5 +1,5 @@
 // Reglas puras del calendario laboral (RF-004). No acceden a la base de datos.
-const { esHora, aMinutos, deMinutos } = require('@citasmed/compartido').tiempo;
+const { esHora, aMinutos, deMinutos, partesLocales } = require('@citasmed/compartido').tiempo;
 
 const MODALIDADES = ['presencial', 'virtual', 'mixta'];
 const LIMITES = { duracion: [10, 120], descanso: [0, 60] };
@@ -99,4 +99,64 @@ function validarConfiguracion(entrada, modalidadPerfil) {
 // ¿La modalidad pedida por el paciente es compatible con la del bloque?
 const modalidadPermitida = (modalidadBloque, pedida) => modalidadBloque === 'mixta' || modalidadBloque === pedida;
 
-module.exports = { MODALIDADES, generarBloques, validarDia, validarConfiguracion, modalidadPermitida };
+// Reglas puras de cancelación de citas (RF-009 / RN-07).
+function validarMotivoCancelacion(motivo) {
+  const texto = String(motivo || '').trim();
+  if (texto.length < 5) return 'Indique el motivo de la cancelación (mínimo 5 caracteres)';
+  if (texto.length > 500) return 'El motivo no puede superar 500 caracteres';
+  return null;
+}
+
+function validarCancelacion(cita, motivo, ahora = new Date(), { horasMinimasAntelacion = 0, rol = 'paciente' } = {}) {
+  const errorMotivo = validarMotivoCancelacion(motivo);
+  if (errorMotivo) return { campo: 'motivo', mensaje: errorMotivo };
+  if (cita.estado !== 'agendada') return { mensaje: 'Solo se pueden cancelar citas agendadas' };
+  const inicioMs = new Date(cita.inicio).getTime();
+  if (inicioMs <= ahora.getTime()) {
+    return { mensaje: 'No se puede cancelar una cita que ya inició o finalizó' };
+  }
+  if (rol !== 'medico' && horasMinimasAntelacion > 0 && inicioMs - ahora.getTime() < horasMinimasAntelacion * 3600000) {
+    return { mensaje: `Las citas solo pueden cancelarse con al menos ${horasMinimasAntelacion} horas de antelación` };
+  }
+  return null;
+}
+
+// Reglas puras de asistencia (RF-005 / RN-09).
+const ESTADOS_ASISTENCIA = ['atendida', 'inasistencia'];
+
+function validarDatosAsistencia({ estado, observaciones } = {}) {
+  if (!ESTADOS_ASISTENCIA.includes(estado)) {
+    return { campo: 'estado', mensaje: 'Indique si la cita fue atendida o inasistencia' };
+  }
+  if (observaciones !== undefined && observaciones !== null && String(observaciones).trim().length > 1000) {
+    return { campo: 'observaciones', mensaje: 'Las observaciones no pueden superar 1000 caracteres' };
+  }
+  return null;
+}
+
+function validarAsistencia(cita, datos, ahora = new Date()) {
+  const errorDatos = validarDatosAsistencia(datos);
+  if (errorDatos) return errorDatos;
+  if (cita.estado !== 'agendada') return { mensaje: 'Solo se puede registrar asistencia en citas agendadas' };
+  const inicio = new Date(cita.inicio);
+  if (partesLocales(inicio).fecha !== partesLocales(ahora).fecha) {
+    return { mensaje: 'Solo se puede registrar asistencia en citas programadas para hoy' };
+  }
+  if (inicio.getTime() > ahora.getTime()) {
+    return { mensaje: 'Solo se puede registrar asistencia una vez iniciada la hora de la cita' };
+  }
+  return null;
+}
+
+module.exports = {
+  MODALIDADES,
+  ESTADOS_ASISTENCIA,
+  generarBloques,
+  validarDia,
+  validarConfiguracion,
+  modalidadPermitida,
+  validarMotivoCancelacion,
+  validarCancelacion,
+  validarDatosAsistencia,
+  validarAsistencia,
+};

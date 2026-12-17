@@ -1,5 +1,5 @@
 const { HttpError } = require('@citasmed/compartido');
-const { Usuario, Medico, INCLUIR_USUARIO } = require('../models');
+const { Usuario, Medico, Paciente, INCLUIR_USUARIO } = require('../models');
 const cuentas = require('../services/cuentas.service');
 
 // API interna de MS1: la usan Citas (MS2) y Notificaciones (MS3) para obtener datos de usuarios.
@@ -44,4 +44,20 @@ async function listarMedicos(req, res) {
   res.json(medicos.map((m) => m.toInterno()));
 }
 
-module.exports = { obtenerUsuario, obtenerVarios, listarMedicos };
+// GET /internal/usuarios/resumen -> conteo agregado para MS4 Reportes (RF-007).
+async function resumenUsuarios(_req, res) {
+  const [pacientesActivos, medicosActivos, solicitudesPendientes] = await Promise.all([
+    Usuario.count({
+      where: { estado: 'activa' },
+      include: [{ model: Paciente, as: 'paciente', required: true }],
+    }),
+    Usuario.count({
+      where: { estado: 'activa' },
+      include: [{ model: Medico, as: 'medico', required: true, where: { estadoSolicitud: 'aprobada' } }],
+    }),
+    Medico.count({ where: { estadoSolicitud: 'pendiente' } }),
+  ]);
+  res.json({ pacientesActivos, medicosActivos, solicitudesPendientes });
+}
+
+module.exports = { obtenerUsuario, obtenerVarios, listarMedicos, resumenUsuarios };

@@ -34,7 +34,7 @@ async function caso(id, descripcion, esperado, ejecutar) {
 
 async function main() {
   await esperarApi();
-  const salud = await caso('H01', 'GET /health (gateway + 3 servicios)', 200, () => http('GET', '/health'));
+  const salud = await caso('H01', 'GET /health (gateway + 4 servicios)', 200, () => http('GET', '/health'));
   await caso('H02', 'Login con contraseña incorrecta', 401, () =>
     http('POST', '/auth/login', { body: { email: ADMIN.email, password: 'Incorrecta#1' } }));
   await caso('H03', 'Perfil sin token', 401, () => http('GET', '/auth/perfil'));
@@ -48,6 +48,11 @@ async function main() {
   await caso('H11', 'Bitácora de notificaciones con rol médico', 403, () => http('GET', '/notificaciones', { token: medico?.token }));
   await caso('H12', 'Las rutas internas no pasan por el gateway', 404, () =>
     http('GET', '/internal/usuarios/1', { base: API.replace(/\/api$/, '') }));
+  await caso('H13', 'Reportes de citas (MS4 Python) sin token', 401, () => http('GET', '/reportes/resumen'));
+  await caso('H14', 'Reportes de citas (MS4 Python) con rol admin', 200, () =>
+    http('GET', '/reportes/resumen?dias=7', { token: admin?.token }));
+  await caso('H15', 'Reportes de citas (MS4 Python) con rol médico', 200, () =>
+    http('GET', '/reportes/resumen?dias=7', { token: medico?.token }));
 
   console.table(resultados);
   if (salud?.servicios) console.table(salud.servicios);

@@ -4,12 +4,14 @@ const { createProxyMiddleware } = require('http-proxy-middleware');
 const { env } = require('@citasmed/compartido');
 const { RUTAS, servicioPara } = require('./rutas');
 
-const SERVICIOS = ['usuarios', 'citas', 'notificaciones'];
+const SERVICIOS_PROXY = ['usuarios', 'citas', 'notificaciones', 'reportes'];
+const SERVICIOS_BASE = ['usuarios', 'citas', 'notificaciones'];
 
 // Estado de cada microservicio (GET /health de cada uno).
 async function salud() {
+  const activos = process.env.REPORTES_URL ? [...SERVICIOS_BASE, 'reportes'] : SERVICIOS_BASE;
   const servicios = await Promise.all(
-    SERVICIOS.map(async (nombre) => {
+    activos.map(async (nombre) => {
       try {
         const res = await fetch(`${env.urls[nombre]}/health`, { signal: AbortSignal.timeout(3000) });
         return { servicio: nombre, estado: res.ok ? 'ok' : 'error' };
@@ -34,7 +36,7 @@ function crearGateway() {
 
   // Un proxy por servicio. El cuerpo no se lee aquí: pasa tal cual al servicio.
   const proxies = Object.fromEntries(
-    SERVICIOS.map((nombre) => [
+    SERVICIOS_PROXY.map((nombre) => [
       nombre,
       createProxyMiddleware({
         router: () => env.urls[nombre],

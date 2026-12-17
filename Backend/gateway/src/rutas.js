@@ -8,8 +8,8 @@ const RUTAS = [
   { prefijo: '/api/calendario', servicio: 'citas' }, // RF-004
   { prefijo: '/api/citas', servicio: 'citas' }, // RF-002, RF-015 (RF-005, RF-009 pendientes)
   { prefijo: '/api/agente', servicio: 'citas' }, // RF-011
-  { prefijo: '/api/reportes', servicio: 'citas' }, // RF-007 (pendiente)
-  { prefijo: '/api/admin/agente', servicio: 'citas' }, // RF-012 (pendiente)
+  { prefijo: '/api/reportes', servicio: 'reportes' }, // RF-007 (MS4 Python/FastAPI)
+  { prefijo: '/api/admin/agente', servicio: 'citas' }, // RF-012
   { prefijo: '/api/notificaciones', servicio: 'notificaciones' }, // RF-010 bitácora
 ];
 

@@ -11,6 +11,8 @@ test('cada prefijo público va a su microservicio', () => {
   assert.strictEqual(servicioPara('/api/citas?estado=agendada'), 'citas');
   assert.strictEqual(servicioPara('/api/agente/mensaje'), 'citas');
   assert.strictEqual(servicioPara('/api/admin/agente'), 'citas');
+  assert.strictEqual(servicioPara('/api/reportes/resumen?dias=30'), 'reportes');
+  assert.strictEqual(servicioPara('/api/reportes/exportar?formato=pdf'), 'reportes');
   assert.strictEqual(servicioPara('/api/notificaciones?estado=fallido'), 'notificaciones');
 });
 

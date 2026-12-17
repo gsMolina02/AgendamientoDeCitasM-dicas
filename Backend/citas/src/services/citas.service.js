@@ -3,7 +3,13 @@ const { Op, UniqueConstraintError } = require('sequelize');
 const { HttpError, tiempo } = require('@citasmed/compartido');
 const env = require('../config');
 const { sequelize, Cita, BloqueHorario, AgenteIA, Reagendamiento, CitaCancelada } = require('../models');
-const { modalidadPermitida } = require('../utils/agenda');
+const {
+  modalidadPermitida,
+  validarMotivoCancelacion,
+  validarCancelacion,
+  validarDatosAsistencia,
+  validarAsistencia,
+} = require('../utils/agenda');
 const { bloqueEn } = require('./calendario.service');
 const { medicoActivo, citasPublicas } = require('./personas');
 const { notificarCita } = require('./notificaciones.cliente');
@@ -208,6 +214,129 @@ async function reagendarCita(pacienteId, citaId, nuevoInicio, { conversacionId =
   return obtenerCita(citaId);
 }
 
+/**
+ * RF-009: cancela una cita agendada, registra el detalle en cita_cancelada, libera el turno
+ * y avisa a Notificaciones (MS3). Puede cancelarla el paciente o el médico propietario.
+ */
+async function cancelarCita(usuario, citaId, { motivo } = {}) {
+  const id = Number(citaId);
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Identificador de cita inválido');
+
+  const errorMotivo = validarMotivoCancelacion(motivo);
+  if (errorMotivo) throw new HttpError(400, 'Revise los datos de cancelación', { motivo: errorMotivo });
+
+  const config = await AgenteIA.obtener();
+  const motivoLimpio = String(motivo).trim();
+  const where = usuario.rol === 'medico' ? { id, medicoId: usuario.id } : { id, pacienteId: usuario.id };
+
+  await sequelize.transaction(async (transaction) => {
+    const cita = await Cita.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
+    if (!cita) throw new HttpError(404, 'Cita no encontrada');
+
+    const error = validarCancelacion(cita, motivoLimpio, new Date(), {
+      horasMinimasAntelacion: config.horasMinimasAntelacion,
+      rol: usuario.rol,
+    });
+    if (error) {
+      throw new HttpError(400, error.mensaje, error.campo ? { [error.campo]: error.mensaje } : undefined);
+    }
+
+    await cita.update({ estado: 'cancelada' }, { transaction });
+    await CitaCancelada.create(
+      { citaId: cita.id, motivo: motivoLimpio, canceladaPor: usuario.rol },
+      { transaction }
+    );
+  });
+
+  const actualizada = await Cita.findByPk(id, { include: conCancelacion });
+  notificarCita(actualizada, 'cancelacion');
+  return (await citasPublicas([actualizada]))[0];
+}
+
+/**
+ * RF-005: registra la asistencia del paciente (atendida o inasistencia) en una cita
+ * propia del médico programada para el día actual, con observaciones opcionales.
+ */
+async function registrarAsistencia(medicoId, citaId, { estado, observaciones } = {}) {
+  const id = Number(citaId);
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Identificador de cita inválido');
+
+  const errorDatos = validarDatosAsistencia({ estado, observaciones });
+  if (errorDatos) throw new HttpError(400, errorDatos.mensaje, { [errorDatos.campo]: errorDatos.mensaje });
+
+  const obs = observaciones !== undefined && observaciones !== null ? String(observaciones).trim() || null : null;
+
+  await sequelize.transaction(async (transaction) => {
+    const cita = await Cita.findOne({ where: { id, medicoId }, transaction, lock: transaction.LOCK.UPDATE });
+    if (!cita) throw new HttpError(404, 'Cita no encontrada');
+
+    const error = validarAsistencia(cita, { estado, observaciones }, new Date());
+    if (error) {
+      throw new HttpError(400, error.mensaje, error.campo ? { [error.campo]: error.mensaje } : undefined);
+    }
+
+    await cita.update({ estado, observaciones: obs }, { transaction });
+  });
+
+  return obtenerCita(id);
+}
+
+// RF-013: conteo de citas futuras agendadas por paciente y por médico (ruta interna).
+async function contarAgendadasFuturas() {
+  const ahora = new Date();
+  const citas = await Cita.findAll({
+    attributes: ['pacienteId', 'medicoId'],
+    where: { estado: 'agendada', inicio: { [Op.gt]: ahora } },
+    raw: true,
+  });
+  const paciente = {};
+  const medico = {};
+  for (const c of citas) {
+    paciente[c.pacienteId] = (paciente[c.pacienteId] || 0) + 1;
+    medico[c.medicoId] = (medico[c.medicoId] || 0) + 1;
+  }
+  return { paciente, medico };
+}
+
+// RF-013: cancela automáticamente las citas futuras de una cuenta dada de baja y notifica a los afectados.
+async function cancelarCitasPorBaja({ usuarioId, rol, motivo } = {}) {
+  const id = Number(usuarioId);
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Identificador de usuario inválido');
+  if (!['paciente', 'medico'].includes(rol)) return { canceladas: 0 };
+
+  const motivoTexto = `Cuenta dada de baja por el administrador${motivo ? `: ${String(motivo).trim()}` : ''}`.slice(0, 500);
+  const campo = rol === 'medico' ? 'medicoId' : 'pacienteId';
+  const ahora = new Date();
+
+  const idsCanceladas = await sequelize.transaction(async (transaction) => {
+    const pendientes = await Cita.findAll({
+      where: { [campo]: id, estado: 'agendada', inicio: { [Op.gt]: ahora } },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+
+    await BloqueHorario.destroy({ where: { [campo]: id }, transaction });
+
+    for (const cita of pendientes) {
+      await cita.update({ estado: 'cancelada' }, { transaction });
+      await CitaCancelada.create(
+        { citaId: cita.id, motivo: motivoTexto, canceladaPor: rol },
+        { transaction }
+      );
+    }
+    return pendientes.map((c) => c.id);
+  });
+
+  if (idsCanceladas.length) {
+    const actualizadas = await Cita.findAll({ where: { id: { [Op.in]: idsCanceladas } }, include: conCancelacion });
+    for (const cita of actualizadas) {
+      notificarCita(cita, 'cancelacion');
+    }
+  }
+
+  return { canceladas: idsCanceladas.length };
+}
+
 module.exports = {
   crearReserva,
   liberarReserva,
@@ -215,6 +344,10 @@ module.exports = {
   obtenerCita,
   misCitas,
   reagendarCita,
+  cancelarCita,
+  registrarAsistencia,
+  contarAgendadasFuturas,
+  cancelarCitasPorBaja,
   limpiarReservasVencidas,
   MSG_OCUPADO,
 };

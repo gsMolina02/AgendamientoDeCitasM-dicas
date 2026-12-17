@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { AlertCircle, Check, CheckCircle2, Mail, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, HeartPulse, Loader2, Mail, ShieldCheck } from 'lucide-react';
 import { api } from '../api/client';
 import { useToast } from '../context/ToastContext';
+
+const inputBase =
+  'w-full px-3 py-2.5 text-sm rounded-xl bg-white border border-slate-300 text-oxford-900 placeholder-slate-400 focus:border-clinical-600 focus:ring-2 focus:ring-clinical-500/20 outline-none transition';
 
 // RF-001: Confirmación del código de 6 dígitos enviado al correo.
 export default function Verificar() {
@@ -47,34 +50,43 @@ export default function Verificar() {
   }
 
   return (
-    <section className="flex-1 hero-medical-bg flex items-center justify-center p-4 sm:p-6 min-h-screen relative overflow-hidden">
-      <div className="max-w-md w-full relative z-10">
-        <div className="hologram-glass-card rounded-[28px] p-6 sm:p-8 text-white">
-          <div className="w-12 h-12 rounded-2xl bg-clinical-500/20 text-clinical-400 border border-clinical-400/40 flex items-center justify-center mx-auto mb-4">
-            {activada ? <CheckCircle2 className="w-6 h-6" /> : <ShieldCheck className="w-6 h-6" />}
+    <section className="flex-1 bg-slate-50 flex flex-col items-center justify-center p-4 sm:p-6 min-h-screen">
+      <div className="max-w-md w-full">
+        <div className="flex flex-col items-center text-center mb-6">
+          <div className="w-11 h-11 rounded-xl bg-oxford-900 text-clinical-400 flex items-center justify-center shadow-sm mb-3">
+            <HeartPulse className="w-6 h-6" />
           </div>
+          <span className="font-extrabold text-base tracking-tight text-oxford-900">MedGeneral</span>
+          <span className="text-xs text-slate-500 mt-0.5">Verificación de cuenta</span>
+        </div>
 
-          <div className="text-center mb-5">
-            <h1 className="text-xl font-black text-white">
-              {activada ? 'Cuenta activada' : 'Verificación de Correo'}
-            </h1>
-            <p className="text-xs text-slate-300 mt-1">
-              {activada
-                ? 'Su correo fue confirmado correctamente.'
-                : 'Ingrese el código de 6 dígitos enviado a su correo electrónico.'}
-            </p>
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
+          <div className="flex items-center gap-3 mb-5">
+            <div className="w-10 h-10 rounded-xl bg-clinical-50 border border-clinical-200 text-clinical-700 flex items-center justify-center shrink-0">
+              {activada ? <CheckCircle2 className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />}
+            </div>
+            <div>
+              <h1 className="text-base font-bold text-oxford-900">
+                {activada ? 'Cuenta activada' : 'Verificar correo electrónico'}
+              </h1>
+              <p className="text-xs text-slate-500">
+                {activada
+                  ? 'Su correo fue confirmado correctamente.'
+                  : 'Ingrese el código de 6 dígitos enviado a su correo.'}
+              </p>
+            </div>
           </div>
 
           {activada ? (
-            <div className="space-y-4 text-center">
+            <div className="space-y-4">
               {mensaje && (
-                <div className="p-3 rounded-xl bg-clinical-500/15 border border-clinical-400/40 text-clinical-200 text-xs">
+                <div className="p-3 rounded-xl bg-clinical-50 border border-clinical-200 text-clinical-800 text-xs">
                   {mensaje}
                 </div>
               )}
               <Link
                 to="/login"
-                className="w-full py-2.5 px-4 rounded-xl bg-clinical-600 hover:bg-clinical-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                className="w-full py-2.5 px-4 rounded-xl bg-clinical-600 hover:bg-clinical-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition"
               >
                 <Check className="w-4 h-4" /> Ir a iniciar sesión
               </Link>
@@ -82,15 +94,15 @@ export default function Verificar() {
           ) : (
             <form onSubmit={confirmar} className="space-y-4">
               {mensaje && (
-                <div className="p-3 rounded-xl bg-clinical-500/15 border border-clinical-400/40 text-clinical-200 text-xs">
+                <div className="p-3 rounded-xl bg-clinical-50 border border-clinical-200 text-clinical-800 text-xs">
                   {mensaje}
                 </div>
               )}
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-300 mb-1">Correo Electrónico</label>
+                <label className="block text-xs font-semibold text-oxford-900 mb-1.5">Correo electrónico</label>
                 <div className="relative">
-                  <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-clinical-400">
+                  <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                     <Mail className="w-4 h-4" />
                   </span>
                   <input
@@ -99,13 +111,13 @@ export default function Verificar() {
                     onChange={(e) => setEmail(e.target.value)}
                     required
                     placeholder="paciente@correo.ec"
-                    className="w-full pl-10 pr-3.5 py-2.5 text-xs rounded-xl bg-oxford-900/60 border border-slate-600/80 text-white placeholder-slate-400 focus:border-clinical-400 outline-none"
+                    className={`${inputBase} pl-10`}
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-300 mb-1">Código de 6 dígitos</label>
+                <label className="block text-xs font-semibold text-oxford-900 mb-1.5">Código de 6 dígitos</label>
                 <input
                   type="text"
                   maxLength={6}
@@ -114,13 +126,13 @@ export default function Verificar() {
                   onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))}
                   required
                   placeholder="000000"
-                  className="w-full py-2.5 tracking-[0.5em] text-center text-lg font-mono font-bold rounded-xl bg-oxford-900 border border-clinical-400/70 text-white focus:outline-none focus:ring-1 focus:ring-clinical-400"
+                  className="w-full py-2.5 tracking-[0.5em] text-center text-lg font-mono font-bold rounded-xl bg-white border border-slate-300 text-oxford-900 focus:border-clinical-600 focus:ring-2 focus:ring-clinical-500/20 outline-none"
                 />
               </div>
 
               {error && (
-                <div className="p-3 rounded-xl bg-coral-500/15 border border-coral-500/40 text-coral-100 text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-coral-400 shrink-0" />
+                <div className="p-3 rounded-xl bg-coral-50 border border-coral-200 text-coral-700 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{error}</span>
                 </div>
               )}
@@ -128,21 +140,22 @@ export default function Verificar() {
               <button
                 type="submit"
                 disabled={ocupado || codigo.length < 6}
-                className="w-full py-2.5 px-4 rounded-xl bg-clinical-600 hover:bg-clinical-500 disabled:opacity-50 text-white font-bold text-xs transition flex items-center justify-center gap-1.5"
+                className="w-full py-2.5 px-4 rounded-xl bg-clinical-600 hover:bg-clinical-700 disabled:opacity-60 text-white font-bold text-sm transition flex items-center justify-center gap-2"
               >
-                <Check className="w-4 h-4" /> {ocupado ? 'Verificando…' : 'Activar cuenta'}
+                {ocupado ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                {ocupado ? 'Verificando…' : 'Activar cuenta'}
               </button>
 
-              <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-700/60">
+              <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={reenviar}
                   disabled={ocupado || !email}
-                  className="text-clinical-400 hover:text-clinical-300 font-medium disabled:opacity-50"
+                  className="text-clinical-700 hover:underline font-semibold disabled:opacity-50"
                 >
                   Reenviar código
                 </button>
-                <Link to="/login" className="text-slate-300 hover:text-white">
+                <Link to="/login" className="text-slate-500 hover:text-oxford-900">
                   Volver al acceso
                 </Link>
               </div>

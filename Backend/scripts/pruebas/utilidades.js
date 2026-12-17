@@ -20,6 +20,7 @@ function entornoDePrueba(extra = {}) {
     SMTP_HOST: '',
     TZ_OFFSET: '-05:00',
     ANTHROPIC_API_KEY: '',
+    REPORTES_URL: '',
     ...extra,
   });
 }

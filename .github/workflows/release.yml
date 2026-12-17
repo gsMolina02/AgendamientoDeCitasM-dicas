@@ -50,10 +50,10 @@ jobs:
           VERSION="$GITHUB_REF_NAME"
           mkdir -p release
           (cd Frontend/dist && zip -qr "../../release/citasmed-frontend-$VERSION.zip" .)
-          # Backend: los 3 microservicios, el gateway, el codigo comun y los scripts (sin node_modules)
+          # Backend: los 4 microservicios (Node.js + Python), el gateway, el codigo comun y los scripts
           tar -czf "release/citasmed-backend-$VERSION.tar.gz" \
-            --exclude=node_modules --exclude=test \
-            -C Backend compartido usuarios citas notificaciones gateway scripts \
+            --exclude=node_modules --exclude=test --exclude=tests --exclude=__pycache__ --exclude=.venv \
+            -C Backend compartido usuarios citas notificaciones reportes gateway scripts \
             bd package.json package-lock.json .env.example .dockerignore eslint.config.js
           # Despliegue con Docker y modelo de la base de datos
           tar -czf "release/citasmed-despliegue-$VERSION.tar.gz" docker-compose.yml -C Backend bd

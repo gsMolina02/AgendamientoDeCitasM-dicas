@@ -81,6 +81,11 @@ function correoCita(cita, tipo, destinatario, extra) {
   const cancelada = tipo === 'cancelacion';
   const enlace = extra.enlacePlataforma;
 
+  const urlMapa =
+    !virtual && cita.direccion
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cita.direccion)}`
+      : null;
+
   // ---- Detalle ----
   const filas = [
     esMedico ? fila('Paciente', escapar(cita.paciente.nombres)) : fila('Médico', escapar(cita.medico.nombres)),
@@ -88,7 +93,10 @@ function correoCita(cita, tipo, destinatario, extra) {
     fila('Modalidad', virtual ? 'Virtual (videollamada)' : 'Presencial'),
     virtual
       ? fila('Enlace', `<a href="${escapar(cita.enlaceVideollamada)}" style="color:${MARCA};word-break:break-all">${escapar(cita.enlaceVideollamada)}</a>`)
-      : fila('Dirección', escapar(cita.direccion || 'Por confirmar')),
+      : fila(
+          'Dirección',
+          `${escapar(cita.direccion || 'Por confirmar')}${urlMapa ? `<br><a href="${escapar(urlMapa)}" target="_blank" style="color:${MARCA};font-size:12px;font-weight:600;text-decoration:none">Ver ubicación en Google Maps →</a>` : ''}`
+        ),
     esMedico && cita.motivo ? fila('Motivo', escapar(cita.motivo)) : '',
     cancelada && cita.motivoCancelacion ? fila('Motivo de cancelación', escapar(cita.motivoCancelacion)) : '',
   ].join('');
@@ -184,6 +192,7 @@ function correoCita(cita, tipo, destinatario, extra) {
     esMedico ? `Paciente: ${cita.paciente.nombres}` : `Médico: ${cita.medico.nombres}`,
     `Modalidad: ${virtual ? 'Virtual' : 'Presencial'}`,
     virtual ? `Enlace: ${cita.enlaceVideollamada}` : `Dirección: ${cita.direccion || 'Por confirmar'}`,
+    urlMapa ? `Cómo llegar (Google Maps): ${urlMapa}` : null,
     esMedico && cita.motivo ? `Motivo: ${cita.motivo}` : null,
     cancelada && cita.motivoCancelacion ? `Motivo de cancelación: ${cita.motivoCancelacion}` : null,
     consejo ? `\n${consejo}` : null,

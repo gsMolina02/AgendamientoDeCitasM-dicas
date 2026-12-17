@@ -34,6 +34,7 @@ publicas.patch('/admin/usuarios/:id/estado', autenticar, permitirRoles('admin'),
 const internas = Router();
 internas.use(soloServicios);
 internas.get('/usuarios', asyncHandler(internos.obtenerVarios));
+internas.get('/usuarios/resumen', asyncHandler(internos.resumenUsuarios));
 internas.get('/usuarios/:id', asyncHandler(internos.obtenerUsuario));
 internas.get('/medicos', asyncHandler(internos.listarMedicos));
 

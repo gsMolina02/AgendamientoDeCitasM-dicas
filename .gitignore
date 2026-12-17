@@ -8,3 +8,8 @@ coverage/
 api.log
 release/
 uploads/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/

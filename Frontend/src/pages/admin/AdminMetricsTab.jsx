@@ -170,9 +170,9 @@ export default function AdminMetricsTab() {
   return (
     <div className="space-y-6">
       {/* Barra de filtros y exportación */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="bg-white/95 rounded-[24px] border border-stone-200/90 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex p-0.5 bg-slate-100 border border-slate-200 rounded-xl">
+          <div className="inline-flex p-1 bg-stone-200/60 border border-stone-200/80 rounded-2xl">
             {RANGOS.map(([dias, texto]) => {
               const activo = !desde && !hasta && rango === dias;
               return (
@@ -180,8 +180,8 @@ export default function AdminMetricsTab() {
                   key={dias}
                   type="button"
                   onClick={() => seleccionarRango(dias)}
-                  className={`px-3 py-1.5 rounded-lg text-xs transition ${
-                    activo ? 'bg-white text-oxford-900 font-bold shadow-sm' : 'text-slate-500 hover:text-oxford-900'
+                  className={`px-3.5 py-1.5 rounded-xl text-xs transition ${
+                    activo ? 'bg-[#0B2B26] text-white font-bold shadow-sm' : 'text-stone-600 hover:text-[#0B2B26]'
                   }`}
                 >
                   {texto}
@@ -231,20 +231,44 @@ export default function AdminMetricsTab() {
         </div>
       </div>
 
-      {/* Tarjetas KPI */}
+      {/* Tarjetas KPI Bento */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {indicadores.map((t) => (
-          <div key={t.titulo} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-            <span className="text-xs font-semibold text-slate-500">{t.titulo}</span>
-            <div className="flex items-end justify-between gap-2 mt-2">
-              <div>
-                <div className="text-2xl font-black text-oxford-900 tabular-nums leading-none">{t.valor}</div>
-                <span className="text-[11px] text-slate-500 mt-1.5 block">{t.subtitulo}</span>
+        {indicadores.map((t, idx) => {
+          const destacada = idx === 3;
+          return (
+            <div
+              key={t.titulo}
+              className={`rounded-[24px] border p-5 shadow-sm transition ${
+                destacada
+                  ? 'bento-poster-bg border-white/10 text-white shadow-lg shadow-[#0B2B26]/15'
+                  : idx === 0
+                    ? 'bg-[#FBF8F1] border-stone-200/90'
+                    : idx === 1
+                      ? 'bg-[#E5F4F0] border-clinical-200/80'
+                      : 'bg-white border-stone-200/90'
+              }`}
+            >
+              <span className={`text-xs font-semibold ${destacada ? 'text-clinical-200' : 'text-stone-500'}`}>
+                {t.titulo}
+              </span>
+              <div className="flex items-end justify-between gap-2 mt-2.5">
+                <div>
+                  <div
+                    className={`font-display text-3xl font-semibold tabular-nums leading-none ${
+                      destacada ? 'text-white' : 'text-[#0B2B26]'
+                    }`}
+                  >
+                    {t.valor}
+                  </div>
+                  <span className={`text-[11px] mt-2 block ${destacada ? 'text-emerald-100/80' : 'text-stone-500'}`}>
+                    {t.subtitulo}
+                  </span>
+                </div>
+                {!destacada && <Sparkline datos={t.serie} ancho={76} alto={32} />}
               </div>
-              <Sparkline datos={t.serie} ancho={76} alto={32} />
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Gráfico de tendencia y estado de citas */}

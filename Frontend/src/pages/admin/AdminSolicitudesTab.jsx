@@ -169,18 +169,18 @@ export default function AdminSolicitudesTab({ onCambioPendientes }) {
   const puedeAprobar = !seleccionada?.tieneLicencia || licenciaVista;
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+    <div className="bg-white rounded-[26px] border border-stone-200/90 p-6 shadow-sm space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-stone-100">
         <div>
-          <h3 className="font-bold text-base text-oxford-900 flex items-center gap-2">
+          <h3 className="font-display text-lg font-semibold text-[#0B2B26] flex items-center gap-2">
             <FileCheck className="w-4 h-4 text-clinical-600" /> Solicitudes de médicos
           </h3>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-stone-500">
             Verifique los datos y visualice la licencia profesional en PDF antes de habilitar una cuenta.
           </p>
         </div>
 
-        <div className="inline-flex p-0.5 rounded-xl bg-slate-100 border border-slate-200 self-start sm:self-auto">
+        <div className="inline-flex p-1 rounded-2xl bg-stone-200/60 border border-stone-200/80 self-start sm:self-auto">
           {FILTROS.map((f) => {
             const activo = filtro === f.id;
             const n = conteo[f.id] || 0;
@@ -189,14 +189,18 @@ export default function AdminSolicitudesTab({ onCambioPendientes }) {
                 key={f.id}
                 type="button"
                 onClick={() => setFiltro(f.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs transition flex items-center gap-1.5 ${
-                  activo ? 'bg-white text-oxford-900 font-bold shadow-sm' : 'text-slate-500 hover:text-oxford-900'
+                className={`px-3.5 py-1.5 rounded-xl text-xs transition flex items-center gap-1.5 ${
+                  activo ? 'bg-[#0B2B26] text-white font-bold shadow-sm' : 'text-stone-600 hover:text-[#0B2B26]'
                 }`}
               >
                 <span>{f.label}</span>
                 <span
                   className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                    f.id === 'pendiente' && n > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-200/80 text-slate-600'
+                    activo
+                      ? 'bg-clinical-400 text-[#0B2B26]'
+                      : f.id === 'pendiente' && n > 0
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-stone-200 text-stone-600'
                   }`}
                 >
                   {n}

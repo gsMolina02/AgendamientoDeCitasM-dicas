@@ -330,13 +330,13 @@ export default function AgendaMedico() {
   const esHoy = fechaActiva === hoy;
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200">
+    <div className="bg-white rounded-[26px] border border-stone-200/90 shadow-sm overflow-hidden">
       {/* Cabecera */}
-      <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="p-5 sm:p-6 border-b border-stone-100 bg-[#FBF9F5]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="font-bold text-base text-oxford-900">Agenda de consultas</h3>
-          <p className="text-xs text-slate-400">
-            Consulte sus citas programadas y registre la asistencia al finalizar cada atención.
+          <h3 className="font-display text-lg font-semibold text-[#0B2B26]">Agenda de consultas</h3>
+          <p className="text-xs text-stone-500">
+            Consulte sus citas programadas, registre asistencia o libere un turno en caso de aviso.
           </p>
         </div>
 
@@ -391,10 +391,10 @@ export default function AgendaMedico() {
                     onClick={() => setFechaActiva(d.fecha)}
                     className={`shrink-0 w-[86px] py-2.5 px-2 rounded-xl border text-center transition ${
                       activo
-                        ? 'bg-oxford-900 border-oxford-900 text-white'
+                        ? 'bg-[#0B2B26] border-[#0B2B26] text-white shadow-md shadow-[#0B2B26]/15'
                         : d.atiende
-                          ? 'bg-white border-slate-200 text-oxford-900 hover:border-clinical-400'
-                          : 'bg-slate-50 border-slate-100 text-slate-400 hover:border-slate-200'
+                          ? 'bg-[#FBF8F1] border-stone-200 text-[#0B2B26] hover:border-clinical-500 hover:bg-white'
+                          : 'bg-stone-50 border-stone-100 text-stone-400 hover:border-stone-200'
                     }`}
                   >
                     <div className="text-[10px] font-semibold uppercase flex items-center justify-center gap-1">
@@ -526,12 +526,12 @@ export default function AgendaMedico() {
                   return (
                     <article
                       key={cita.id}
-                      className="rounded-xl border border-slate-200 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-slate-300 transition"
+                      className="rounded-[22px] bg-[#FBF8F1]/65 hover:bg-white border border-stone-200/90 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-clinical-400/70 hover:shadow-md hover:shadow-[#0B2B26]/[0.05] transition"
                     >
                       <div className="flex items-start gap-4 min-w-0">
-                        <div className="shrink-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-center">
-                          <div className="text-xs font-mono font-bold text-oxford-900">{cita.hora}</div>
-                          <div className="text-[10px] font-mono text-slate-400">{cita.horaFin}</div>
+                        <div className="shrink-0 px-3.5 py-2.5 rounded-2xl bg-[#0B2B26] text-white text-center shadow-sm">
+                          <div className="text-xs font-mono font-bold">{cita.hora}</div>
+                          <div className="text-[10px] font-mono text-clinical-300">{cita.horaFin}</div>
                         </div>
 
                         <div className="min-w-0 space-y-1.5">

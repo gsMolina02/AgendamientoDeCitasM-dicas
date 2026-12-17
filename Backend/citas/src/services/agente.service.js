@@ -159,8 +159,117 @@ async function ejecutarHerramienta(nombre, entrada, ctx) {
   }
 }
 
+// Convierte las definiciones de herramientas a FunctionDeclarations de la API de Gemini.
+function aDeclaracionesGemini(herramientas) {
+  const limpiarPropiedades = (props = {}) =>
+    Object.fromEntries(
+      Object.entries(props).map(([k, v]) => {
+        const out = { type: String(v.type || 'string').toUpperCase() };
+        if (v.description) out.description = v.description;
+        if (v.enum) out.enum = v.enum;
+        return [k, out];
+      })
+    );
+
+  return herramientas.map((h) => {
+    const schema = {
+      type: 'OBJECT',
+      properties: limpiarPropiedades(h.input_schema?.properties),
+    };
+    if (h.input_schema?.required?.length) schema.required = h.input_schema.required;
+    return { name: h.name, description: h.description, parameters: schema };
+  });
+}
+
+async function conversarConGemini({ system, messages, ctx }) {
+  const contents = messages.map((m) => ({
+    role: m.role === 'assistant' ? 'model' : 'user',
+    parts: [{ text: String(m.content || '') }],
+  }));
+  const functionDeclarations = aDeclaracionesGemini(HERRAMIENTAS);
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(env.geminiModel)}:generateContent`;
+
+  for (let i = 0; i < MAX_ITERACIONES; i += 1) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': env.geminiApiKey,
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents,
+        tools: [{ functionDeclarations }],
+        generationConfig: { temperature: 0.3 },
+      }),
+      signal: AbortSignal.timeout(20000),
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data?.error?.message || `Error Gemini HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const llamadas = parts.filter((p) => p.functionCall);
+    if (!llamadas.length) {
+      return parts
+        .filter((p) => typeof p.text === 'string' && !p.thought)
+        .map((p) => p.text.trim())
+        .filter(Boolean)
+        .join('\n');
+    }
+
+    // Se preserva el turno exacto del modelo (incluyendo thoughtSignature en Gemini 3.x).
+    contents.push({ role: 'model', parts });
+    const respuestas = [];
+    for (const parte of llamadas) {
+      const { name, args, id } = parte.functionCall;
+      const r = await ejecutarHerramienta(name, args || {}, ctx);
+      const fr = { name, response: { resultado: r.contenido, error: Boolean(r.error) } };
+      if (id) fr.id = id;
+      respuestas.push({ functionResponse: fr });
+    }
+    contents.push({ role: 'user', parts: respuestas });
+  }
+  return '';
+}
+
+async function conversarConAnthropic({ system, messages, ctx }) {
+  for (let i = 0; i < MAX_ITERACIONES; i += 1) {
+    const res = await obtenerCliente().beta.messages.create({
+      model: env.claudeModel,
+      max_tokens: 16000,
+      system,
+      tools: HERRAMIENTAS,
+      messages,
+      output_config: { effort: 'low' }, // chat: prioriza latencia (RNF 3.5 s)
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+    });
+
+    if (res.stop_reason === 'refusal') {
+      return 'Lo siento, no puedo ayudar con esa solicitud. Puedo ayudarle a reprogramar sus citas.';
+    }
+    if (res.stop_reason !== 'tool_use') {
+      return textoDe(res.content);
+    }
+
+    messages.push({ role: 'assistant', content: res.content });
+    const resultados = [];
+    for (const bloque of res.content.filter((b) => b.type === 'tool_use')) {
+      const r = await ejecutarHerramienta(bloque.name, bloque.input, ctx);
+      resultados.push({ type: 'tool_result', tool_use_id: bloque.id, content: JSON.stringify(r.contenido), is_error: Boolean(r.error) });
+    }
+    messages.push({ role: 'user', content: resultados });
+  }
+  return '';
+}
+
 /**
- * RF-011: procesa un mensaje del paciente. Bucle de herramientas sobre la Messages API:
+ * RF-011: procesa un mensaje del paciente. Bucle de herramientas sobre Gemini o Anthropic:
  * mientras el modelo pida herramientas se ejecutan contra la base de datos de MS2.
  * Cada mensaje del paciente y cada respuesta quedan guardados en mensaje_agente_ia.
  */
@@ -178,35 +287,9 @@ async function conversar(paciente, { mensaje, historial }) {
   let respuesta = '';
 
   try {
-    for (let i = 0; i < MAX_ITERACIONES; i += 1) {
-      const res = await obtenerCliente().beta.messages.create({
-        model: env.claudeModel,
-        max_tokens: 16000,
-        system,
-        tools: HERRAMIENTAS,
-        messages,
-        output_config: { effort: 'low' }, // chat: prioriza latencia (RNF 3.5 s)
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
-      });
-
-      if (res.stop_reason === 'refusal') {
-        respuesta = 'Lo siento, no puedo ayudar con esa solicitud. Puedo ayudarle a reprogramar sus citas.';
-        break;
-      }
-      if (res.stop_reason !== 'tool_use') {
-        respuesta = textoDe(res.content);
-        break;
-      }
-
-      messages.push({ role: 'assistant', content: res.content });
-      const resultados = [];
-      for (const bloque of res.content.filter((b) => b.type === 'tool_use')) {
-        const r = await ejecutarHerramienta(bloque.name, bloque.input, ctx);
-        resultados.push({ type: 'tool_result', tool_use_id: bloque.id, content: JSON.stringify(r.contenido), is_error: Boolean(r.error) });
-      }
-      messages.push({ role: 'user', content: resultados });
-    }
+    respuesta = env.geminiApiKey
+      ? await conversarConGemini({ system, messages, ctx })
+      : await conversarConAnthropic({ system, messages, ctx });
   } catch (err) {
     if (err instanceof HttpError) throw err;
     console.error('Agente IA:', err.status || '', err.message);
@@ -270,4 +353,12 @@ async function actualizarConfig(entrada) {
   return configPublica(config);
 }
 
-module.exports = { conversar, bienvenida, obtenerConfig, actualizarConfig, normalizarHistorial, HERRAMIENTAS };
+module.exports = {
+  conversar,
+  bienvenida,
+  obtenerConfig,
+  actualizarConfig,
+  normalizarHistorial,
+  aDeclaracionesGemini,
+  HERRAMIENTAS,
+};

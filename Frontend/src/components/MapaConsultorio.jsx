@@ -89,37 +89,76 @@ export function SelectorUbicacionConsultorio({ value, onChange, error, inputClas
     }
   }
 
-  function usarGps() {
-    if (!navigator.geolocation) {
-      setAviso('Su navegador no soporta geolocalización GPS.');
-      return;
+  async function resolverCoordenadas(lat, lon, avisoExtra = null) {
+    try {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`;
+      const res = await fetch(url, { headers: { 'Accept-Language': 'es' } });
+      const data = await res.json();
+      const direccionDetectada = data?.display_name
+        ? data.display_name.split(',').slice(0, 4).join(', ').trim()
+        : `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+      onChange(direccionDetectada);
+      setMostrarMapa(true);
+      setAviso(avisoExtra);
+    } catch {
+      onChange(`${lat.toFixed(6)}, ${lon.toFixed(6)}`);
+      setMostrarMapa(true);
+      setAviso(avisoExtra);
     }
+  }
+
+  async function respaldoPorRed() {
+    try {
+      const res = await fetch('https://ipwho.is/');
+      const data = await res.json();
+      if (data?.success && data.latitude && data.longitude) {
+        const ciudad = [data.city, data.region].filter(Boolean).join(', ');
+        await resolverCoordenadas(
+          Number(data.latitude),
+          Number(data.longitude),
+          `Ubicación aproximada detectada por red (${ciudad || 'Ecuador'}). Complete la calle exacta y pulse «Ubicar en mapa».`
+        );
+        return true;
+      }
+    } catch {
+      // Sin conexión al servicio de geolocalización por red.
+    }
+    return false;
+  }
+
+  function usarGps() {
     setGpsCargando(true);
     setAviso(null);
     setSugerencias([]);
+
+    if (!navigator.geolocation) {
+      respaldoPorRed()
+        .then((ok) => {
+          if (!ok) setAviso('Su navegador no soporta ubicación automática. Escriba calle, sector y ciudad.');
+        })
+        .finally(() => setGpsCargando(false));
+      return;
+    }
+
     navigator.geolocation.getCurrentPosition(
       async ({ coords }) => {
-        try {
-          const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${coords.latitude}&lon=${coords.longitude}`;
-          const res = await fetch(url, { headers: { 'Accept-Language': 'es' } });
-          const data = await res.json();
-          const direccionDetectada = data?.display_name
-            ? data.display_name.split(',').slice(0, 4).join(', ').trim()
-            : `${coords.latitude.toFixed(6)}, ${coords.longitude.toFixed(6)}`;
-          onChange(direccionDetectada);
-          setMostrarMapa(true);
-        } catch {
-          onChange(`${coords.latitude.toFixed(6)}, ${coords.longitude.toFixed(6)}`);
-          setMostrarMapa(true);
-        } finally {
-          setGpsCargando(false);
-        }
-      },
-      () => {
-        setAviso('No se pudo obtener el permiso de ubicación. Escriba calle, sector y ciudad.');
+        await resolverCoordenadas(coords.latitude, coords.longitude);
         setGpsCargando(false);
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      async (err) => {
+        if (err.code === 1) {
+          setAviso('El navegador bloqueó el permiso de ubicación. Habilítelo en el ícono junto a la URL o escriba la dirección.');
+          setGpsCargando(false);
+          return;
+        }
+        // En PC de escritorio Windows, POSITION_UNAVAILABLE o TIMEOUT es común sin GPS físico: usamos respaldo por red.
+        const ok = await respaldoPorRed();
+        if (!ok) {
+          setAviso('No se pudo detectar la ubicación desde Windows. Escriba calle, sector y ciudad y pulse «Ubicar en mapa».');
+        }
+        setGpsCargando(false);
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
     );
   }
 

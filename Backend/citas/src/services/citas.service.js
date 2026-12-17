@@ -225,6 +225,7 @@ async function cancelarCita(usuario, citaId, { motivo } = {}) {
   const errorMotivo = validarMotivoCancelacion(motivo);
   if (errorMotivo) throw new HttpError(400, 'Revise los datos de cancelación', { motivo: errorMotivo });
 
+  const config = await AgenteIA.obtener();
   const motivoLimpio = String(motivo).trim();
   const where = usuario.rol === 'medico' ? { id, medicoId: usuario.id } : { id, pacienteId: usuario.id };
 
@@ -232,7 +233,10 @@ async function cancelarCita(usuario, citaId, { motivo } = {}) {
     const cita = await Cita.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
     if (!cita) throw new HttpError(404, 'Cita no encontrada');
 
-    const error = validarCancelacion(cita, motivoLimpio);
+    const error = validarCancelacion(cita, motivoLimpio, new Date(), {
+      horasMinimasAntelacion: config.horasMinimasAntelacion,
+      rol: usuario.rol,
+    });
     if (error) {
       throw new HttpError(400, error.mensaje, error.campo ? { [error.campo]: error.mensaje } : undefined);
     }
@@ -266,7 +270,7 @@ async function registrarAsistencia(medicoId, citaId, { estado, observaciones } =
     const cita = await Cita.findOne({ where: { id, medicoId }, transaction, lock: transaction.LOCK.UPDATE });
     if (!cita) throw new HttpError(404, 'Cita no encontrada');
 
-    const error = validarAsistencia(cita, { estado, observaciones }, tiempo.hoyLocal());
+    const error = validarAsistencia(cita, { estado, observaciones }, new Date());
     if (error) {
       throw new HttpError(400, error.mensaje, error.campo ? { [error.campo]: error.mensaje } : undefined);
     }

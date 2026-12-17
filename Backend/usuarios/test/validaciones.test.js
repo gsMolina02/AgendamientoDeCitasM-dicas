@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { validarCedula, validarPassword, validarEmail, validarRestablecimiento, validarRegistroMedico } = require('../src/utils/validaciones');
+const { esPdfValido } = require('../src/middlewares/licencia');
+const { crearControlIntentos } = require('../src/utils/intentosLogin');
 
 test('cédula ecuatoriana válida', () => {
   assert.strictEqual(validarCedula('1710034065'), true);
@@ -14,9 +16,11 @@ test('cédula inválida', () => {
   assert.strictEqual(validarCedula('abcdefghij'), false);
 });
 
-test('contraseña: 8-16 caracteres con carácter especial', () => {
+test('contraseña: 8-16 caracteres con mayúscula, número y carácter especial (RNF-03)', () => {
   assert.strictEqual(validarPassword('Clave#123'), true);
   assert.strictEqual(validarPassword('Clave123'), false); // sin especial
+  assert.strictEqual(validarPassword('clave#123'), false); // sin mayúscula
+  assert.strictEqual(validarPassword('Clave#abc'), false); // sin número
   assert.strictEqual(validarPassword('C#1'), false); // muy corta
   assert.strictEqual(validarPassword('Clave#1234567890X'), false); // 17 caracteres
 });
@@ -68,4 +72,32 @@ test('registro médico: valida datos profesionales y licencia adjunta (RF-003)',
   assert.ok(sinLicencia.licencia);
   assert.ok(sinLicencia.modalidadAtencion);
   assert.ok(sinLicencia.nombreConsultorio);
+});
+
+test('licencia médica: valida firma binaria PDF Magic Bytes (RF-003)', () => {
+  assert.strictEqual(esPdfValido(Buffer.from('%PDF-1.7\n1 0 obj')), true);
+  assert.strictEqual(esPdfValido(Buffer.from('MZ\x90\x00archivo-exe-renombrado')), false);
+  assert.strictEqual(esPdfValido(Buffer.from('<?php echo 1; ?>')), false);
+  assert.strictEqual(esPdfValido(Buffer.from('PDF')), false);
+});
+
+test('control de intentos de login: bloquea 15 min tras 5 fallos y libera al expirar o limpiar (RN-10)', () => {
+  const control = crearControlIntentos({ maxIntentos: 5, bloqueoMs: 15 * 60 * 1000 });
+  const t0 = 1_000_000;
+
+  for (let i = 1; i <= 4; i += 1) {
+    const r = control.registrarFallo('user@correo.com', t0);
+    assert.strictEqual(r.bloqueado, false);
+    assert.strictEqual(r.intentosRestantes, 5 - i);
+  }
+
+  const quinto = control.registrarFallo('user@correo.com', t0);
+  assert.strictEqual(quinto.bloqueado, true);
+  assert.strictEqual(quinto.minutosRestantes, 15);
+  assert.strictEqual(control.estaBloqueado('user@correo.com', t0 + 60_000).bloqueado, true);
+  assert.strictEqual(control.estaBloqueado('user@correo.com', t0 + 15 * 60 * 1000).bloqueado, false);
+
+  control.registrarFallo('otro@correo.com', t0);
+  control.limpiar('otro@correo.com');
+  assert.strictEqual(control.registrarFallo('otro@correo.com', t0).intentosRestantes, 4);
 });

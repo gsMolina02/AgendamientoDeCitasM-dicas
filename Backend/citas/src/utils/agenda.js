@@ -99,7 +99,7 @@ function validarConfiguracion(entrada, modalidadPerfil) {
 // ¿La modalidad pedida por el paciente es compatible con la del bloque?
 const modalidadPermitida = (modalidadBloque, pedida) => modalidadBloque === 'mixta' || modalidadBloque === pedida;
 
-// Reglas puras de cancelación de citas (RF-009).
+// Reglas puras de cancelación de citas (RF-009 / RN-07).
 function validarMotivoCancelacion(motivo) {
   const texto = String(motivo || '').trim();
   if (texto.length < 5) return 'Indique el motivo de la cancelación (mínimo 5 caracteres)';
@@ -107,17 +107,21 @@ function validarMotivoCancelacion(motivo) {
   return null;
 }
 
-function validarCancelacion(cita, motivo, ahora = new Date()) {
+function validarCancelacion(cita, motivo, ahora = new Date(), { horasMinimasAntelacion = 0, rol = 'paciente' } = {}) {
   const errorMotivo = validarMotivoCancelacion(motivo);
   if (errorMotivo) return { campo: 'motivo', mensaje: errorMotivo };
   if (cita.estado !== 'agendada') return { mensaje: 'Solo se pueden cancelar citas agendadas' };
-  if (new Date(cita.inicio).getTime() <= ahora.getTime()) {
+  const inicioMs = new Date(cita.inicio).getTime();
+  if (inicioMs <= ahora.getTime()) {
     return { mensaje: 'No se puede cancelar una cita que ya inició o finalizó' };
+  }
+  if (rol !== 'medico' && horasMinimasAntelacion > 0 && inicioMs - ahora.getTime() < horasMinimasAntelacion * 3600000) {
+    return { mensaje: `Las citas solo pueden cancelarse con al menos ${horasMinimasAntelacion} horas de antelación` };
   }
   return null;
 }
 
-// Reglas puras de asistencia (RF-005).
+// Reglas puras de asistencia (RF-005 / RN-09).
 const ESTADOS_ASISTENCIA = ['atendida', 'inasistencia'];
 
 function validarDatosAsistencia({ estado, observaciones } = {}) {
@@ -130,12 +134,16 @@ function validarDatosAsistencia({ estado, observaciones } = {}) {
   return null;
 }
 
-function validarAsistencia(cita, datos, fechaHoy) {
+function validarAsistencia(cita, datos, ahora = new Date()) {
   const errorDatos = validarDatosAsistencia(datos);
   if (errorDatos) return errorDatos;
   if (cita.estado !== 'agendada') return { mensaje: 'Solo se puede registrar asistencia en citas agendadas' };
-  if (partesLocales(new Date(cita.inicio)).fecha !== fechaHoy) {
+  const inicio = new Date(cita.inicio);
+  if (partesLocales(inicio).fecha !== partesLocales(ahora).fecha) {
     return { mensaje: 'Solo se puede registrar asistencia en citas programadas para hoy' };
+  }
+  if (inicio.getTime() > ahora.getTime()) {
+    return { mensaje: 'Solo se puede registrar asistencia una vez iniciada la hora de la cita' };
   }
   return null;
 }

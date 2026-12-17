@@ -36,12 +36,13 @@ const REGISTRO_INICIAL = {
 
 function calcularFuerzaPassword(val) {
   let score = 0;
-  if (val.length >= 8) score += 1;
-  if (/[0-9]/.test(val)) score += 1;
+  if (val.length >= 8 && val.length <= 16) score += 1;
+  if (/[A-Z]/.test(val)) score += 1;
+  if (/\d/.test(val)) score += 1;
   if (/[^A-Za-z0-9]/.test(val)) score += 1;
-  if (score === 0) return { pct: '0%', color: 'bg-slate-300', texto: 'Entre 8 y 16 caracteres, con al menos un carácter especial (# $ @ !).' };
-  if (score === 1) return { pct: '33%', color: 'bg-coral-500', texto: 'Seguridad baja: agregue números o símbolos' };
-  if (score === 2) return { pct: '66%', color: 'bg-amber-400', texto: 'Seguridad media: agregue al menos un carácter especial' };
+  if (score === 0) return { pct: '0%', color: 'bg-slate-300', texto: '8-16 caracteres: mayúscula, número y carácter especial (# $ @ !).' };
+  if (score <= 2) return { pct: '40%', color: 'bg-coral-500', texto: 'Seguridad baja: incluya mayúscula, número y símbolo' };
+  if (score === 3) return { pct: '75%', color: 'bg-amber-400', texto: 'Casi lista: verifique longitud (8-16), mayúscula, número y símbolo' };
   return { pct: '100%', color: 'bg-clinical-600', texto: 'Seguridad alta (cumple los requisitos)' };
 }
 
@@ -122,9 +123,19 @@ export default function AuthPortal({ initialMode = 'login' }) {
       return;
     }
 
-    if (tipoRegistro === 'medico' && !licenciaArchivo) {
-      setErrores({ licencia: 'Adjunte su licencia profesional (PDF, JPG o PNG)' });
-      return;
+    if (tipoRegistro === 'medico') {
+      if (!licenciaArchivo) {
+        setErrores({ licencia: 'Adjunte su licencia profesional en formato PDF (máx. 5 MB)' });
+        return;
+      }
+      if (!licenciaArchivo.name.toLowerCase().endsWith('.pdf')) {
+        setErrores({ licencia: 'La licencia profesional debe adjuntarse únicamente en formato PDF' });
+        return;
+      }
+      if (licenciaArchivo.size > 5 * 1024 * 1024) {
+        setErrores({ licencia: 'El archivo PDF no puede superar 5 MB' });
+        return;
+      }
     }
 
     setRegSubmitting(true);
@@ -484,7 +495,7 @@ export default function AuthPortal({ initialMode = 'login' }) {
 
                         <div>
                           <label className="block text-xs font-semibold text-oxford-900 mb-1">
-                            Licencia profesional (PDF, JPG o PNG, máx. 5 MB)
+                            Licencia profesional (solo PDF, máx. 5 MB)
                           </label>
                           <label
                             className={`p-3.5 border-2 border-dashed rounded-xl text-center block cursor-pointer transition ${
@@ -495,14 +506,14 @@ export default function AuthPortal({ initialMode = 'login' }) {
                           >
                             <UploadCloud className="w-5 h-5 mx-auto text-clinical-600 mb-1" />
                             <div className="text-xs font-semibold text-oxford-900">
-                              {licenciaArchivo ? licenciaArchivo.name : 'Seleccionar archivo de licencia'}
+                              {licenciaArchivo ? licenciaArchivo.name : 'Seleccionar documento PDF de licencia'}
                             </div>
                             <div className="text-[11px] text-slate-500 mt-0.5">
                               Verificación administrativa obligatoria antes de habilitar la cuenta
                             </div>
                             <input
                               type="file"
-                              accept=".pdf,.jpg,.jpeg,.png"
+                              accept=".pdf,application/pdf"
                               className="hidden"
                               onChange={(e) => {
                                 setLicenciaArchivo(e.target.files?.[0] || null);
@@ -539,7 +550,7 @@ export default function AuthPortal({ initialMode = 'login' }) {
                             minLength={8}
                             maxLength={16}
                             autoComplete="new-password"
-                            placeholder="8-16 caracteres + símbolo"
+                            placeholder="Mayúscula, número y símbolo"
                             value={form.password}
                             onChange={(e) => updateField('password', e.target.value)}
                             className={inputBase}

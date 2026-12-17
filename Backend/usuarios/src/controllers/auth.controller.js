@@ -1,11 +1,13 @@
 const fs = require('fs');
 const { HttpError, firmarToken } = require('@citasmed/compartido');
 const v = require('../utils/validaciones');
+const { crearControlIntentos } = require('../utils/intentosLogin');
 const auth = require('../services/auth.service');
 const cuentas = require('../services/cuentas.service');
 const { enviarCodigoActivacion, enviarCodigoRecuperacion } = require('../services/notificaciones.cliente');
 
 const normalizarEmail = (email) => String(email || '').trim().toLowerCase();
+const controlIntentos = crearControlIntentos();
 
 // RF-001: Registro de cuenta de paciente con verificación por correo.
 async function registrarPaciente(req, res) {
@@ -20,7 +22,7 @@ async function registrarPaciente(req, res) {
   if (!v.validarCedula(cedula)) errores.cedula = 'El número de cédula ingresado es inválido';
   if (!v.validarTelefono(telefono)) errores.telefono = 'Número de teléfono inválido';
   if (!v.validarPassword(password)) {
-    errores.password = 'La contraseña debe tener entre 8 y 16 caracteres e incluir al menos un carácter especial';
+    errores.password = v.MSG_PASSWORD;
   } else if (password !== confirmarPassword) {
     errores.confirmarPassword = 'Las contraseñas no coinciden';
   }
@@ -139,14 +141,33 @@ function mensajeEstado(usuario) {
   }
 }
 
-// RF-008: Autenticación e inicio de sesión.
+// RF-008 / RN-10: Autenticación e inicio de sesión con bloqueo temporal tras 5 intentos fallidos.
 async function login(req, res) {
   const email = normalizarEmail(req.body.email);
   const { password } = req.body;
 
+  const bloqueo = controlIntentos.estaBloqueado(email);
+  if (bloqueo.bloqueado) {
+    throw new HttpError(
+      429,
+      `Cuenta bloqueada temporalmente por demasiados intentos fallidos. Intente nuevamente en ${bloqueo.minutosRestantes} minuto(s).`
+    );
+  }
+
   const usuario = email ? await cuentas.buscarPorCorreo(email) : null;
   const valido = usuario && password && (await auth.compararPassword(String(password), usuario.contrasenaHash));
-  if (!valido) throw new HttpError(401, 'Correo o contraseña incorrectos');
+  if (!valido) {
+    const resultado = controlIntentos.registrarFallo(email);
+    if (resultado.bloqueado) {
+      throw new HttpError(
+        429,
+        `Superó el máximo de intentos fallidos. El acceso permanecerá bloqueado durante ${resultado.minutosRestantes} minutos.`
+      );
+    }
+    throw new HttpError(401, 'Correo o contraseña incorrectos');
+  }
+
+  controlIntentos.limpiar(email);
 
   if (usuario.estado !== 'activa') {
     throw new HttpError(403, mensajeEstado(usuario), { estado: usuario.estado, rol: usuario.rol });

@@ -15,11 +15,14 @@ function validarCedula(cedula) {
   return verificador === Number(cedula[9]);
 }
 
-// RF-001 paso 5: entre 8 y 16 caracteres y al menos un carácter especial.
+const MSG_PASSWORD =
+  'La contraseña debe tener entre 8 y 16 caracteres e incluir al menos una mayúscula, un número y un carácter especial';
+
+// RF-001 / RNF-03: entre 8 y 16 caracteres, con al menos una mayúscula, un número y un carácter especial.
 function validarPassword(password) {
   if (typeof password !== 'string') return false;
   if (password.length < 8 || password.length > 16) return false;
-  return /[^A-Za-z0-9]/.test(password);
+  return /[A-Z]/.test(password) && /\d/.test(password) && /[^A-Za-z0-9]/.test(password);
 }
 
 function validarEmail(email) {
@@ -42,7 +45,7 @@ function validarRestablecimiento({ email, codigo, password, confirmarPassword } 
   if (!validarEmail(email)) errores.email = 'Correo electrónico inválido';
   if (!/^\d{6}$/.test(String(codigo || '').trim())) errores.codigo = 'Ingrese el código de 6 dígitos';
   if (!validarPassword(password)) {
-    errores.password = 'La contraseña debe tener entre 8 y 16 caracteres e incluir al menos un carácter especial';
+    errores.password = MSG_PASSWORD;
   } else if (password !== confirmarPassword) {
     errores.confirmarPassword = 'Las contraseñas no coinciden';
   }
@@ -61,7 +64,7 @@ function validarRegistroMedico(datos = {}, archivo = null) {
   if (!validarCedula(datos.cedula)) errores.cedula = 'El número de cédula ingresado es inválido';
   if (!validarTelefono(datos.telefono)) errores.telefono = 'Número de teléfono inválido';
   if (!validarPassword(datos.password)) {
-    errores.password = 'La contraseña debe tener entre 8 y 16 caracteres e incluir al menos un carácter especial';
+    errores.password = MSG_PASSWORD;
   } else if (datos.password !== datos.confirmarPassword) {
     errores.confirmarPassword = 'Las contraseñas no coinciden';
   }
@@ -74,11 +77,12 @@ function validarRegistroMedico(datos = {}, archivo = null) {
   if (!MODALIDADES_MEDICO.includes(datos.modalidadAtencion)) {
     errores.modalidadAtencion = 'Seleccione una modalidad de atención válida';
   }
-  if (!archivo) errores.licencia = 'Adjunte su licencia profesional (PDF, JPG o PNG)';
+  if (!archivo) errores.licencia = 'Adjunte su licencia profesional en formato PDF (máx. 5 MB)';
   return errores;
 }
 
 module.exports = {
+  MSG_PASSWORD,
   validarCedula,
   validarPassword,
   validarEmail,

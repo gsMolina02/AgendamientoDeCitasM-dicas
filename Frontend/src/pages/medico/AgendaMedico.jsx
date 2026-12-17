@@ -408,7 +408,8 @@ export default function AgendaMedico() {
                   const { cita } = bloque;
                   const metaEstado = ESTADOS_CITA[cita.estado] || ESTADOS_CITA.agendada;
                   const virtual = cita.modalidad === 'virtual';
-                  const puedeMarcar = esHoy && cita.estado === 'agendada';
+                  const yaInicio = new Date(cita.inicio).getTime() <= Date.now();
+                  const puedeMarcar = esHoy && cita.estado === 'agendada' && yaInicio;
 
                   return (
                     <article
@@ -487,7 +488,8 @@ export default function AgendaMedico() {
                           </>
                         ) : cita.estado === 'agendada' ? (
                           <span className="text-[11px] text-slate-400 inline-flex items-center gap-1">
-                            <Clock className="w-3.5 h-3.5" /> Disponible el día de la cita
+                            <Clock className="w-3.5 h-3.5" />
+                            {esHoy ? `Disponible desde las ${cita.hora}` : 'Disponible el día de la cita'}
                           </span>
                         ) : null}
                       </div>

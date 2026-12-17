@@ -195,7 +195,7 @@ export default function Recuperar() {
                   autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="8-16 caracteres + símbolo (# $ @ !)"
+                  placeholder="8-16 caracteres: mayúscula, número y símbolo"
                   className={inputBase}
                 />
                 {errores.password && <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.password}</span>}

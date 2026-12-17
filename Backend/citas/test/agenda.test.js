@@ -59,13 +59,13 @@ test('modalidad del bloque frente a la pedida por el paciente', () => {
   assert.strictEqual(modalidadPermitida('presencial', 'virtual'), false);
 });
 
-test('cancelación de cita: acepta motivo válido en cita agendada futura (RF-009)', () => {
+test('cancelación de cita: acepta motivo válido respetando antelación mínima (RF-009 / RN-07)', () => {
   const ahora = new Date('2026-12-16T10:00:00Z');
   const cita = { estado: 'agendada', inicio: new Date('2026-12-17T14:00:00Z') };
-  assert.strictEqual(validarCancelacion(cita, 'No podré asistir por trabajo', ahora), null);
+  assert.strictEqual(validarCancelacion(cita, 'No podré asistir por trabajo', ahora, { horasMinimasAntelacion: 24 }), null);
 });
 
-test('cancelación de cita: rechaza motivo corto, largo, cita cerrada o pasada (RF-009)', () => {
+test('cancelación de cita: rechaza motivo inválido, cita cerrada, pasada o dentro de antelación mínima (RF-009 / RN-07)', () => {
   const ahora = new Date('2026-12-16T10:00:00Z');
   const futura = { estado: 'agendada', inicio: new Date('2026-12-17T14:00:00Z') };
   assert.strictEqual(validarCancelacion(futura, 'hola', ahora).campo, 'motivo');
@@ -76,22 +76,34 @@ test('cancelación de cita: rechaza motivo corto, largo, cita cerrada o pasada (
 
   const pasada = { estado: 'agendada', inicio: new Date('2026-12-16T09:00:00Z') };
   assert.ok(validarCancelacion(pasada, 'Motivo válido', ahora).mensaje.includes('inició'));
+
+  const muyProxima = { estado: 'agendada', inicio: new Date('2026-12-16T12:00:00Z') };
+  assert.ok(
+    validarCancelacion(muyProxima, 'Motivo válido', ahora, { horasMinimasAntelacion: 24, rol: 'paciente' }).mensaje.includes('24 horas')
+  );
+  assert.strictEqual(validarCancelacion(muyProxima, 'Emergencia médica', ahora, { horasMinimasAntelacion: 24, rol: 'medico' }), null);
 });
 
-test('asistencia: permite marcar atendida o inasistencia en citas agendadas del día (RF-005)', () => {
+test('asistencia: permite marcar atendida o inasistencia solo cuando la cita de hoy ya inició (RF-005 / RN-09)', () => {
   const citaHoy = { estado: 'agendada', inicio: tiempo.instante('2026-12-16', '09:00') };
-  assert.strictEqual(validarAsistencia(citaHoy, { estado: 'atendida', observaciones: 'Control normal' }, '2026-12-16'), null);
-  assert.strictEqual(validarAsistencia(citaHoy, { estado: 'inasistencia' }, '2026-12-16'), null);
+  const despuesInicio = tiempo.instante('2026-12-16', '09:15');
+  assert.strictEqual(validarAsistencia(citaHoy, { estado: 'atendida', observaciones: 'Control normal' }, despuesInicio), null);
+  assert.strictEqual(validarAsistencia(citaHoy, { estado: 'inasistencia' }, despuesInicio), null);
 });
 
-test('asistencia: rechaza estado inválido, observaciones largas, cita cerrada u otro día (RF-005)', () => {
+test('asistencia: rechaza estado inválido, observaciones largas, cita cerrada, otro día o aún no iniciada (RF-005 / RN-09)', () => {
   const citaHoy = { estado: 'agendada', inicio: tiempo.instante('2026-12-16', '09:00') };
-  assert.strictEqual(validarAsistencia(citaHoy, { estado: 'cancelada' }, '2026-12-16').campo, 'estado');
-  assert.strictEqual(validarAsistencia(citaHoy, { estado: 'atendida', observaciones: 'x'.repeat(1001) }, '2026-12-16').campo, 'observaciones');
+  const despuesInicio = tiempo.instante('2026-12-16', '09:15');
+  const antesInicio = tiempo.instante('2026-12-16', '08:30');
+
+  assert.strictEqual(validarAsistencia(citaHoy, { estado: 'cancelada' }, despuesInicio).campo, 'estado');
+  assert.strictEqual(validarAsistencia(citaHoy, { estado: 'atendida', observaciones: 'x'.repeat(1001) }, despuesInicio).campo, 'observaciones');
 
   const atendida = { estado: 'atendida', inicio: tiempo.instante('2026-12-16', '09:00') };
-  assert.ok(validarAsistencia(atendida, { estado: 'inasistencia' }, '2026-12-16').mensaje.includes('agendadas'));
+  assert.ok(validarAsistencia(atendida, { estado: 'inasistencia' }, despuesInicio).mensaje.includes('agendadas'));
 
   const otroDia = { estado: 'agendada', inicio: tiempo.instante('2026-12-17', '09:00') };
-  assert.ok(validarAsistencia(otroDia, { estado: 'atendida' }, '2026-12-16').mensaje.includes('hoy'));
+  assert.ok(validarAsistencia(otroDia, { estado: 'atendida' }, despuesInicio).mensaje.includes('hoy'));
+
+  assert.ok(validarAsistencia(citaHoy, { estado: 'atendida' }, antesInicio).mensaje.includes('iniciada'));
 });

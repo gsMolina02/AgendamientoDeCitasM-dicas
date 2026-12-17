@@ -99,6 +99,11 @@ function validarConfiguracion(entrada, modalidadPerfil) {
 // ¿La modalidad pedida por el paciente es compatible con la del bloque?
 const modalidadPermitida = (modalidadBloque, pedida) => modalidadBloque === 'mixta' || modalidadBloque === pedida;
 
+// ¿Dos intervalos [inicioA, finA) y [inicioB, finB) se cruzan en el tiempo?
+function haySolapamiento(inicioA, finA, inicioB, finB) {
+  return new Date(inicioA).getTime() < new Date(finB).getTime() && new Date(finA).getTime() > new Date(inicioB).getTime();
+}
+
 // Reglas puras de cancelación de citas (RF-009 / RN-07).
 function validarMotivoCancelacion(motivo) {
   const texto = String(motivo || '').trim();
@@ -155,6 +160,7 @@ module.exports = {
   validarDia,
   validarConfiguracion,
   modalidadPermitida,
+  haySolapamiento,
   validarMotivoCancelacion,
   validarCancelacion,
   validarDatosAsistencia,

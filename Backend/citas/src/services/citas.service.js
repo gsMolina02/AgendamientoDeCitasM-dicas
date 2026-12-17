@@ -15,6 +15,20 @@ const { medicoActivo, citasPublicas } = require('./personas');
 const { notificarCita } = require('./notificaciones.cliente');
 
 const MSG_OCUPADO = 'Este horario acaba de ser apartado por otro paciente. Por favor seleccione otro.';
+const MSG_CRUCE_PACIENTE = 'Ya tiene otra cita agendada en ese horario. Por favor seleccione otra hora.';
+
+// Impide que un mismo paciente tenga dos citas agendadas que se solapen en el tiempo.
+async function verificarSinCrucePaciente(pacienteId, inicio, fin, { excluirCitaId = null, transaction } = {}) {
+  const where = {
+    pacienteId,
+    estado: 'agendada',
+    inicio: { [Op.lt]: fin },
+    fin: { [Op.gt]: inicio },
+  };
+  if (excluirCitaId) where.id = { [Op.ne]: excluirCitaId };
+  const cruce = await Cita.count({ where, transaction });
+  if (cruce) throw new HttpError(409, MSG_CRUCE_PACIENTE);
+}
 
 function aFecha(valor) {
   const d = new Date(valor);
@@ -54,6 +68,7 @@ async function crearReserva(pacienteId, { medicoId, inicio }) {
       });
       const ocupada = await Cita.count({ where: { medicoId, inicio: instante, estado: 'agendada' }, transaction });
       if (ocupada) throw new HttpError(409, MSG_OCUPADO);
+      await verificarSinCrucePaciente(pacienteId, instante, bloque.fin, { transaction });
 
       const reserva = await BloqueHorario.create(
         { medicoId, pacienteId, inicio: instante, fin: bloque.fin, expiraEn: new Date(Date.now() + env.minutosReserva * 60000) },
@@ -120,6 +135,7 @@ async function confirmarCita(pacienteId, { reservaId, motivo, telefonoContacto, 
       if (!modalidadPermitida(bloque.modalidad, modalidad)) {
         throw new HttpError(400, `Este horario solo admite atención ${bloque.modalidad}`);
       }
+      await verificarSinCrucePaciente(pacienteId, bloque.inicio, bloque.fin, { transaction });
 
       const nueva = await Cita.create(
         {
@@ -197,6 +213,7 @@ async function reagendarCita(pacienteId, citaId, nuevoInicio, { conversacionId =
         transaction,
       });
       if (apartada) throw new HttpError(409, MSG_OCUPADO);
+      await verificarSinCrucePaciente(pacienteId, bloque.inicio, bloque.fin, { excluirCitaId: cita.id, transaction });
 
       anterior = cita.inicio;
       await cita.update({ inicio: bloque.inicio, fin: bloque.fin, programadaEn: new Date(), recordatorioEnviado: false }, { transaction });

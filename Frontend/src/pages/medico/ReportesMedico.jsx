@@ -108,13 +108,13 @@ export default function ReportesMedico() {
   const detalle = reporte?.detalle || [];
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 space-y-5">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+    <div className="bg-white rounded-[26px] border border-stone-200/90 shadow-sm p-5 sm:p-6 space-y-5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-stone-100">
         <div>
-          <h3 className="font-bold text-base text-oxford-900 flex items-center gap-2">
+          <h3 className="font-display text-lg font-semibold text-[#0B2B26] flex items-center gap-2">
             <BarChart3 className="w-4 h-4 text-clinical-600" /> Mis reportes de atención
           </h3>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-stone-500">
             Consulte estadísticas de sus consultas atendidas, inasistencias y cancelaciones, y descárguelas en PDF o CSV.
           </p>
         </div>
@@ -182,16 +182,16 @@ export default function ReportesMedico() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              ['Total consultas', res.total, 'text-oxford-900'],
-              ['Atendidas', res.atendidas, 'text-emerald-700'],
-              ['Inasistencias', res.inasistencias, 'text-amber-700'],
-              ['Tasa de asistencia', `${res.tasaAsistencia}%`, 'text-clinical-700'],
-            ].map(([label, val, color]) => (
-              <div key={label} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                <div className="text-[11px] font-semibold text-slate-500">{label}</div>
-                <div className={`text-2xl font-black mt-1 tabular-nums ${color}`}>{val}</div>
+              ['Total consultas', res.total, 'bg-[#FBF8F1] border-stone-200/90 text-[#0B2B26]', 'text-stone-500'],
+              ['Atendidas', res.atendidas, 'bg-[#E5F4F0] border-clinical-200/80 text-emerald-800', 'text-clinical-800/80'],
+              ['Inasistencias', res.inasistencias, 'bg-amber-50/80 border-amber-200/80 text-amber-800', 'text-amber-700/80'],
+              ['Tasa de asistencia', `${res.tasaAsistencia}%`, 'bento-poster-bg border-white/10 text-clinical-200', 'text-emerald-100/80'],
+            ].map(([label, val, cardCls, lblCls]) => (
+              <div key={label} className={`rounded-[22px] border p-5 shadow-sm ${cardCls}`}>
+                <div className={`text-[11px] font-semibold ${lblCls}`}>{label}</div>
+                <div className="font-display text-3xl font-semibold mt-1.5 tabular-nums">{val}</div>
               </div>
             ))}
           </div>

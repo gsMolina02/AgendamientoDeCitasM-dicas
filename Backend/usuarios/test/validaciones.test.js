@@ -4,6 +4,7 @@ const {
   validarCedula,
   validarPassword,
   validarEmail,
+  validarFecha,
   validarRestablecimiento,
   validarRegistroMedico,
   validarResolucionMedico,
@@ -129,4 +130,14 @@ test('baja lógica de cuenta: impide auto-baja y exige motivo al desactivar (RF-
   assert.ok(validarCambioEstadoUsuario({ estado: 'inactiva', motivo: 'abc' }).motivo);
   assert.ok(validarCambioEstadoUsuario({ estado: 'inactiva', motivo: 'x'.repeat(256) }).motivo);
   assert.ok(validarCambioEstadoUsuario({ estado: 'pendiente' }).estado);
+});
+
+test('fecha de nacimiento: rechaza fechas imposibles, siglos atrás y médicos menores de 22 años', () => {
+  const hoy = new Date(2026, 11, 16);
+  assert.strictEqual(validarFecha('1995-06-15', { hoy }), true);
+  assert.strictEqual(validarFecha('1800-01-01', { hoy }), false);
+  assert.strictEqual(validarFecha('2026-02-31', { hoy }), false);
+  assert.strictEqual(validarFecha('2026-12-16', { hoy }), false);
+  assert.strictEqual(validarFecha('2012-05-10', { edadMinima: 22, hoy }), false);
+  assert.strictEqual(validarFecha('1998-05-10', { edadMinima: 22, hoy }), true);
 });

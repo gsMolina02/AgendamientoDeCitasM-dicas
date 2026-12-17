@@ -121,27 +121,27 @@ export default function AdminUsuariosTab() {
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+    <div className="bg-white rounded-[26px] border border-stone-200/90 p-6 shadow-sm space-y-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-stone-100">
         <div>
-          <h3 className="font-bold text-base text-oxford-900">Usuarios registrados</h3>
-          <p className="text-xs text-slate-400">
+          <h3 className="font-display text-lg font-semibold text-[#0B2B26]">Usuarios registrados</h3>
+          <p className="text-xs text-stone-500">
             Administre cuentas de pacientes, médicos y administradores. Las bajas lógicas conservan el historial.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex p-0.5 rounded-xl bg-slate-100 border border-slate-200">
+          <div className="inline-flex p-1 rounded-2xl bg-stone-200/60 border border-stone-200/80">
             {PESTANAS.map(([valor, texto]) => (
               <button
                 key={valor}
                 type="button"
                 onClick={() => setFiltroRol(valor)}
-                className={`px-3 py-1 rounded-lg text-xs transition ${
-                  filtroRol === valor ? 'bg-white text-oxford-900 font-bold shadow-sm' : 'text-slate-500 hover:text-oxford-900'
+                className={`px-3 py-1 rounded-xl text-xs transition ${
+                  filtroRol === valor ? 'bg-[#0B2B26] text-white font-bold shadow-sm' : 'text-stone-600 hover:text-[#0B2B26]'
                 }`}
               >
-                {texto} <span className="text-slate-400 ml-0.5">{cuenta(valor)}</span>
+                {texto} <span className={filtroRol === valor ? 'text-clinical-300 ml-0.5' : 'text-stone-400 ml-0.5'}>{cuenta(valor)}</span>
               </button>
             ))}
           </div>

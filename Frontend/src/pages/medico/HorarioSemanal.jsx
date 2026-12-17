@@ -459,7 +459,7 @@ export default function HorarioSemanal() {
 
           {/* Paso 3 */}
           {ordenados.length > 1 && (
-            <section className="bg-white rounded-xl border border-slate-200 p-6">
+            <section className="bg-white rounded-[24px] border border-stone-200/90 shadow-sm p-6">
               <h2 className="text-base font-semibold text-oxford-900">3. ¿Algún día es diferente?</h2>
               <p className="text-sm text-slate-500 mt-0.5 mb-4">Opcional. Por ejemplo, si el sábado solo atiende en la mañana.</p>
               <ul className="divide-y divide-slate-100 border border-slate-200 rounded-lg">
@@ -490,7 +490,7 @@ export default function HorarioSemanal() {
 
           {erroresServidor.general && <p className="text-sm text-coral-600">{erroresServidor.general.join(' ')}</p>}
 
-          <div className="bg-white rounded-xl border border-slate-200 px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 lg:sticky lg:bottom-4">
+          <div className="bg-white rounded-[24px] border border-stone-200/90 shadow-sm px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 lg:sticky lg:bottom-4">
             <p className="text-sm text-slate-600">
               {ordenados.length} {ordenados.length === 1 ? 'día' : 'días'} · {totalSemana} consultas por semana
               {cambios && <span className="block sm:inline sm:ml-2 text-amber-700">Tiene cambios sin guardar</span>}
@@ -517,7 +517,7 @@ export default function HorarioSemanal() {
           </div>
         </div>
 
-        <aside className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-5 lg:sticky lg:top-24">
+        <aside className="lg:col-span-4 bg-[#FBF8F1] rounded-[24px] border border-stone-200/90 shadow-sm p-6 lg:sticky lg:top-24">
           <VistaPrevia titulo={tituloPrevia} config={configPrevia} />
         </aside>
       </div>

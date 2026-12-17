@@ -98,10 +98,10 @@ export default function AdminAiTab() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <form onSubmit={guardar} noValidate className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
-        <div className="border-b border-slate-100 pb-3">
-          <h3 className="font-bold text-base text-oxford-900">Asistente virtual</h3>
-          <p className="text-xs text-slate-400">Reglas que aplica el asistente al re-agendar citas de los pacientes.</p>
+      <form onSubmit={guardar} noValidate className="lg:col-span-7 bg-white rounded-[26px] border border-stone-200/90 p-6 shadow-sm space-y-5">
+        <div className="border-b border-stone-100 pb-3">
+          <h3 className="font-display text-lg font-semibold text-[#0B2B26]">Asistente virtual</h3>
+          <p className="text-xs text-stone-500">Reglas que aplica el asistente al re-agendar citas de los pacientes.</p>
         </div>
 
         <div className="flex items-center justify-between gap-4 py-3 border-b border-slate-100">
@@ -179,9 +179,9 @@ export default function AdminAiTab() {
         </div>
       </form>
 
-      <section className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <h3 className="font-bold text-sm text-oxford-900">Vista previa</h3>
+      <section className="lg:col-span-5 bg-[#FBF8F1] rounded-[26px] border border-stone-200/90 p-6 shadow-sm space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-stone-200/80">
+          <h3 className="font-display text-base font-semibold text-[#0B2B26]">Vista previa</h3>
           <span
             className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
               form.activo ? 'bg-clinical-100 text-clinical-800' : 'bg-slate-100 text-slate-500'
@@ -192,27 +192,27 @@ export default function AdminAiTab() {
           </span>
         </div>
 
-        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3 text-xs">
+        <div className="bg-white/90 border border-stone-200/90 rounded-2xl p-4 space-y-3 text-xs">
           <div className="flex items-start gap-2">
-            <div className="w-7 h-7 rounded-lg bg-clinical-600 text-white flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 rounded-xl bg-[#0B2B26] text-clinical-300 flex items-center justify-center shrink-0">
               <Bot className="w-4 h-4" />
             </div>
-            <p className="bg-white border border-slate-200 rounded-2xl rounded-tl-none p-3 text-slate-700 shadow-sm">
+            <p className="bg-[#F4F1EA] border border-stone-200/80 rounded-2xl rounded-tl-none p-3 text-[#0B2B26] shadow-sm">
               {form.mensajeBienvenida}
             </p>
           </div>
 
           <div className="flex justify-end">
-            <p className="bg-oxford-900 text-white rounded-2xl rounded-tr-none p-3 max-w-[85%] shadow-sm">
+            <p className="bg-[#0B2B26] text-white rounded-2xl rounded-tr-none p-3 max-w-[85%] shadow-sm">
               Quisiera mover mi cita del jueves para el viernes en la tarde.
             </p>
           </div>
 
           <div className="flex items-start gap-2">
-            <div className="w-7 h-7 rounded-lg bg-clinical-600 text-white flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 rounded-xl bg-[#0B2B26] text-clinical-300 flex items-center justify-center shrink-0">
               <Bot className="w-4 h-4" />
             </div>
-            <p className="bg-white border border-slate-200 rounded-2xl rounded-tl-none p-3 text-slate-700 shadow-sm">
+            <p className="bg-[#F4F1EA] border border-stone-200/80 rounded-2xl rounded-tl-none p-3 text-[#0B2B26] shadow-sm">
               {form.activo
                 ? `Con gusto. Estos son los horarios disponibles el viernes: ${horarios.join(', ')}. ¿Cuál prefiere?`
                 : 'El asistente no está disponible. Puede re-agendar desde la sección «Mis citas».'}

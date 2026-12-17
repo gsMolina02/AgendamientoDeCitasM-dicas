@@ -2,7 +2,7 @@ const { Op, fn, col } = require('sequelize');
 const { HttpError } = require('@citasmed/compartido');
 const env = require('../config');
 const Notificacion = require('../models/Notificacion');
-const { enviarCorreo, enviarCodigoActivacion, enviarCodigoRecuperacion } = require('./email.service');
+const { enviarCorreo, enviarCodigoActivacion, enviarCodigoRecuperacion, enviarResolucionMedico: enviarCorreoResolucion } = require('./email.service');
 const { correoCita } = require('../templates/correoCita');
 
 const INTENTOS = 3;
@@ -111,6 +111,34 @@ async function enviarRecuperacion({ usuarioId, nombres, email, codigo }) {
   return r.enviado;
 }
 
+// RF-006: notificación al médico sobre aprobación, subsanación o rechazo de su solicitud.
+async function enviarResolucionMedico({ usuarioId, nombres, email, decision, observacion }) {
+  if (!email || !nombres || !['aprobar', 'subsanar', 'rechazar'].includes(decision)) {
+    throw new HttpError(400, 'Datos de resolución médica incompletos');
+  }
+  const r = await enviarCorreoResolucion({ nombres, email }, { decision, observacion });
+  const asuntos = {
+    aprobar: 'CitasMed - Tu cuenta de médico fue aprobada',
+    subsanar: 'CitasMed - Subsanación requerida en tu solicitud médica',
+    rechazar: 'CitasMed - Solicitud de registro médico rechazada',
+  };
+  try {
+    await Notificacion.create({
+      usuarioId: usuarioId || null,
+      tipo: 'solicitud_medico',
+      destinatario: email,
+      asunto: asuntos[decision],
+      estado: r.enviado ? 'enviado' : 'fallido',
+      intentos: 1,
+      enviadoEn: r.enviado ? new Date() : null,
+      error: r.enviado ? null : r.error,
+    });
+  } catch (err) {
+    console.error('[notificaciones] Bitácora solicitud médica:', err.message);
+  }
+  return r.enviado;
+}
+
 // Bitácora para el administrador: GET /api/notificaciones
 async function listar({ estado, tipo, citaId, limite = 50 } = {}) {
   const where = {};
@@ -131,4 +159,4 @@ async function listar({ estado, tipo, citaId, limite = 50 } = {}) {
   return { resumen24h: resumen, notificaciones: filas.map((n) => n.toJSON()) };
 }
 
-module.exports = { notificarCita, procesarCita, enviarActivacion, enviarRecuperacion, listar, plantilla };
+module.exports = { notificarCita, procesarCita, enviarActivacion, enviarRecuperacion, enviarResolucionMedico, listar, plantilla };

@@ -53,6 +53,7 @@ function validarRestablecimiento({ email, codigo, password, confirmarPassword } 
 }
 
 const MODALIDADES_MEDICO = ['presencial', 'virtual', 'mixta'];
+const DECISIONES_MEDICO = ['aprobar', 'subsanar', 'rechazar'];
 
 // RF-003: validación del auto-registro de médico con licencia adjunta.
 function validarRegistroMedico(datos = {}, archivo = null) {
@@ -81,8 +82,23 @@ function validarRegistroMedico(datos = {}, archivo = null) {
   return errores;
 }
 
+// RF-006: validación de la decisión del administrador sobre una solicitud de médico.
+function validarResolucionMedico({ decision, observacion } = {}) {
+  const errores = {};
+  if (!DECISIONES_MEDICO.includes(decision)) {
+    errores.decision = 'Seleccione una decisión válida (aprobar, subsanar o rechazar)';
+  }
+  const obs = observacion !== undefined && observacion !== null ? String(observacion).trim() : '';
+  if (decision === 'subsanar' || decision === 'rechazar') {
+    if (obs.length < 5) errores.observacion = 'Indique el motivo u observación para el médico (mínimo 5 caracteres)';
+  }
+  if (obs.length > 255) errores.observacion = 'La observación no puede superar 255 caracteres';
+  return errores;
+}
+
 module.exports = {
   MSG_PASSWORD,
+  DECISIONES_MEDICO,
   validarCedula,
   validarPassword,
   validarEmail,
@@ -90,4 +106,5 @@ module.exports = {
   validarFecha,
   validarRestablecimiento,
   validarRegistroMedico,
+  validarResolucionMedico,
 };

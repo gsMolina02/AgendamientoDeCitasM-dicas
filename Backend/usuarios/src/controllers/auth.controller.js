@@ -1,5 +1,7 @@
 const fs = require('fs');
+const path = require('path');
 const { HttpError, firmarToken } = require('@citasmed/compartido');
+const { DIRECTORIO_LICENCIAS } = require('../middlewares/licencia');
 const v = require('../utils/validaciones');
 const { crearControlIntentos } = require('../utils/intentosLogin');
 const auth = require('../services/auth.service');
@@ -61,6 +63,41 @@ async function registrarMedico(req, res) {
   if (Object.keys(errores).length) {
     await limpiarArchivo(req.file);
     throw new HttpError(400, 'Revise los datos del registro médico', errores);
+  }
+
+  const existente = await cuentas.buscarPorCorreo(email);
+  const puedeSubsanar =
+    existente &&
+    existente.persona?.cedula === datos.cedula &&
+    existente.estado === 'pendiente' &&
+    existente.medico?.estadoSolicitud === 'pendiente' &&
+    Boolean(existente.medico?.fechaRevision);
+
+  if (puedeSubsanar) {
+    try {
+      const { licenciaAnterior } = await cuentas.actualizarSolicitudMedico(existente, {
+        nombres: String(datos.nombres).trim(),
+        fechaNacimiento: datos.fechaNacimiento,
+        direccion: String(datos.direccion).trim(),
+        telefono: datos.telefono,
+        password: datos.password,
+        nombreConsultorio: String(datos.nombreConsultorio).trim(),
+        direccionConsultorio: String(datos.direccionConsultorio).trim(),
+        modalidadAtencion: datos.modalidadAtencion,
+        licenciaProfesional: req.file.filename,
+      });
+      if (licenciaAnterior && licenciaAnterior !== req.file.filename) {
+        await fs.promises.unlink(path.join(DIRECTORIO_LICENCIAS, path.basename(licenciaAnterior))).catch(() => {});
+      }
+    } catch (err) {
+      await limpiarArchivo(req.file);
+      throw err;
+    }
+
+    return res.status(200).json({
+      mensaje: 'Documentación reenviada correctamente. El administrador revisará nuevamente su solicitud.',
+      email,
+    });
   }
 
   if (await cuentas.existeCuenta(email, datos.cedula)) {

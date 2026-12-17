@@ -1,6 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { validarCedula, validarPassword, validarEmail, validarRestablecimiento, validarRegistroMedico } = require('../src/utils/validaciones');
+const {
+  validarCedula,
+  validarPassword,
+  validarEmail,
+  validarRestablecimiento,
+  validarRegistroMedico,
+  validarResolucionMedico,
+} = require('../src/utils/validaciones');
 const { esPdfValido } = require('../src/middlewares/licencia');
 const { crearControlIntentos } = require('../src/utils/intentosLogin');
 
@@ -100,4 +107,15 @@ test('control de intentos de login: bloquea 15 min tras 5 fallos y libera al exp
   control.registrarFallo('otro@correo.com', t0);
   control.limpiar('otro@correo.com');
   assert.strictEqual(control.registrarFallo('otro@correo.com', t0).intentosRestantes, 4);
+});
+
+test('resolución de solicitud médica: valida decisión y observación obligatoria al subsanar o rechazar (RF-006)', () => {
+  assert.deepStrictEqual(validarResolucionMedico({ decision: 'aprobar' }), {});
+  assert.deepStrictEqual(validarResolucionMedico({ decision: 'subsanar', observacion: 'El PDF está borroso, por favor reenviar' }), {});
+  assert.deepStrictEqual(validarResolucionMedico({ decision: 'rechazar', observacion: 'Licencia inconsistente con registro MSP' }), {});
+
+  assert.ok(validarResolucionMedico({ decision: 'otra' }).decision);
+  assert.ok(validarResolucionMedico({ decision: 'subsanar', observacion: 'ok' }).observacion);
+  assert.ok(validarResolucionMedico({ decision: 'rechazar', observacion: '' }).observacion);
+  assert.ok(validarResolucionMedico({ decision: 'aprobar', observacion: 'x'.repeat(256) }).observacion);
 });

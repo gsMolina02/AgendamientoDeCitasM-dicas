@@ -27,3 +27,18 @@ export async function api(ruta, { method = 'GET', body, token } = {}) {
   if (!res.ok) throw new ApiError(res.status, data);
   return data;
 }
+
+export async function apiBlob(ruta, { token } = {}) {
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  let res;
+  try {
+    res = await fetch(`${API_URL}${ruta}`, { headers });
+  } catch {
+    throw new ApiError(0, { error: 'No se pudo conectar con el servidor' });
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, data);
+  }
+  return res.blob();
+}

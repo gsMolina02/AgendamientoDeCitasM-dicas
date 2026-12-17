@@ -67,4 +67,45 @@ function enviarCodigoRecuperacion(usuario, codigo) {
   });
 }
 
-module.exports = { enviarCorreo, enviarCodigoActivacion, enviarCodigoRecuperacion, escapar };
+function enviarResolucionMedico(usuario, { decision, observacion }) {
+  const nombre = escapar(usuario.nombres);
+  const obsHtml = observacion ? `<p><b>Observación del administrador:</b> ${escapar(observacion)}</p>` : '';
+  const obsTexto = observacion ? `\nObservación del administrador: ${observacion}\n` : '';
+
+  if (decision === 'aprobar') {
+    const text = `Hola ${usuario.nombres},\n\nTu solicitud de registro como médico en CitasMed ha sido aprobada. Ya puedes iniciar sesión y configurar tu horario de atención.${obsTexto}`;
+    return enviarCorreo({
+      to: usuario.email,
+      subject: 'CitasMed - Tu cuenta de médico fue aprobada',
+      text,
+      html: `<p>Hola <b>${nombre}</b>,</p>
+             <p>Tu solicitud de registro como médico en <b>MedGeneral / CitasMed</b> ha sido <b>aprobada</b>.</p>
+             <p>Ya puedes iniciar sesión y configurar tu horario laboral de atención.</p>${obsHtml}`,
+    });
+  }
+
+  if (decision === 'subsanar') {
+    const text = `Hola ${usuario.nombres},\n\nRevisamos tu solicitud de registro médico y requerimos subsanación de tu documentación.${obsTexto}\nPuedes volver a enviar tu licencia en formato PDF desde la pantalla de registro médico.`;
+    return enviarCorreo({
+      to: usuario.email,
+      subject: 'CitasMed - Subsanación requerida en tu solicitud médica',
+      text,
+      html: `<p>Hola <b>${nombre}</b>,</p>
+             <p>Revisamos tu solicitud de registro médico y necesitamos que corrijas o reenvíes tu documentación.</p>
+             ${obsHtml}
+             <p>Puedes volver a cargar tu licencia profesional en formato PDF desde la opción <b>Crear cuenta → Médico</b> usando el mismo correo y cédula.</p>`,
+    });
+  }
+
+  const text = `Hola ${usuario.nombres},\n\nLamentamos informarte que tu solicitud de registro médico en CitasMed ha sido rechazada definitivamente.${obsTexto}`;
+  return enviarCorreo({
+    to: usuario.email,
+    subject: 'CitasMed - Solicitud de registro médico rechazada',
+    text,
+    html: `<p>Hola <b>${nombre}</b>,</p>
+           <p>Lamentamos informarte que tu solicitud de registro como médico en <b>MedGeneral / CitasMed</b> ha sido <b>rechazada definitivamente</b>.</p>
+           ${obsHtml}`,
+  });
+}
+
+module.exports = { enviarCorreo, enviarCodigoActivacion, enviarCodigoRecuperacion, enviarResolucionMedico, escapar };

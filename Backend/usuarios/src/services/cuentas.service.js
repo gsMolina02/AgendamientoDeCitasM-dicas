@@ -80,6 +80,43 @@ async function registrarMedico({
   });
 }
 
+// RF-003 / RF-006: permite a un médico con subsanación solicitada actualizar su licencia y datos.
+async function actualizarSolicitudMedico(
+  usuario,
+  {
+    nombres,
+    fechaNacimiento,
+    direccion,
+    telefono,
+    password,
+    nombreConsultorio,
+    direccionConsultorio,
+    modalidadAtencion,
+    licenciaProfesional,
+  }
+) {
+  const contrasenaHash = await auth.hashPassword(password);
+  const licenciaAnterior = usuario.medico.licenciaProfesional;
+  await sequelize.transaction(async (transaction) => {
+    await usuario.persona.update({ nombresCompletos: nombres, fechaNacimiento, telefono, direccion }, { transaction });
+    await usuario.update({ contrasenaHash, estado: 'pendiente' }, { transaction });
+    await usuario.medico.update(
+      {
+        nombreConsultorio,
+        direccionConsultorio,
+        modalidadAtencion,
+        licenciaProfesional,
+        estadoSolicitud: 'pendiente',
+        fechaRevision: null,
+        observacionRevision: null,
+        revisadoPor: null,
+      },
+      { transaction }
+    );
+  });
+  return { licenciaAnterior };
+}
+
 // Paciente con cuenta pendiente de verificación, o null.
 async function pacientePendiente(correo) {
   const usuario = await buscarPorCorreo(correo);
@@ -118,6 +155,7 @@ module.exports = {
   nuevoToken,
   registrarPaciente,
   registrarMedico,
+  actualizarSolicitudMedico,
   pacientePendiente,
   tokenVigente,
   activarCuenta,

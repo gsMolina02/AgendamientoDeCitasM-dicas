@@ -29,6 +29,8 @@ services:
     environment:
       <<: *urls
       PUERTO_USUARIOS: '4001'
+    volumes:
+      - licencias_usuarios:/app/usuarios/uploads
     healthcheck:
       <<: *salud
       test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4001/health > /dev/null || exit 1']
@@ -86,3 +88,6 @@ services:
 
 networks:
   citasmed:
+
+volumes:
+  licencias_usuarios:

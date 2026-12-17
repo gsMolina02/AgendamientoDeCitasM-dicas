@@ -14,6 +14,7 @@ import { api, apiBlob } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { fecha } from '../../utils/formato';
+import { MapaConsultorio } from '../../components/MapaConsultorio';
 
 const FILTROS = [
   { id: 'pendiente', label: 'Pendientes' },
@@ -329,6 +330,10 @@ export default function AdminSolicitudesTab({ onCambioPendientes }) {
                   <dd className="text-oxford-900 font-medium mt-0.5">{seleccionada.direccionConsultorio}</dd>
                 </div>
               </dl>
+
+              {seleccionada.direccionConsultorio && (
+                <MapaConsultorio direccion={seleccionada.direccionConsultorio} compacto />
+              )}
 
               {seleccionada.observacionRevision && (
                 <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 space-y-0.5">

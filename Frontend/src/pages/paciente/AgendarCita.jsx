@@ -18,6 +18,7 @@ import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { DIAS_CORTOS, cuentaRegresiva, fechaCorta, fechaLarga } from '../../utils/fechas';
+import { MapaConsultorio } from '../../components/MapaConsultorio';
 
 const MODALIDADES = {
   presencial: { label: 'Presencial', icono: MapPin },
@@ -352,6 +353,11 @@ function CitaConfirmada({ cita, onOtra, onVerCitas }) {
             <strong className="text-oxford-900 text-right">{cita.direccion || 'Por confirmar'}</strong>
           )}
         </div>
+        {!virtual && cita.direccion && (
+          <div className="pt-2 border-t border-slate-200">
+            <MapaConsultorio direccion={cita.direccion} abiertoInicial compacto />
+          </div>
+        )}
       </div>
 
       <div className="mt-6 flex flex-col sm:flex-row gap-2 justify-center">

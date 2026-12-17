@@ -18,6 +18,7 @@ import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { fechaCorta, fechaLarga } from '../../utils/fechas';
+import { MapaConsultorio } from '../../components/MapaConsultorio';
 
 const ESTADOS = {
   agendada: { label: 'Agendada', clase: 'bg-clinical-50 text-clinical-700 border-clinical-200' },
@@ -304,10 +305,13 @@ export default function MisCitas() {
                             <span>Consulta por videollamada</span>
                           )
                         ) : (
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            {cita.direccion || 'Dirección por confirmar'}
-                          </span>
+                          <div className="space-y-1.5">
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              {cita.direccion || 'Dirección por confirmar'}
+                            </span>
+                            {cita.direccion && <MapaConsultorio direccion={cita.direccion} compacto />}
+                          </div>
                         )}
                       </div>
 

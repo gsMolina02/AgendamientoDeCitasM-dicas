@@ -19,6 +19,7 @@ import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import AuthShell from '../components/AuthShell';
+import { SelectorUbicacionConsultorio } from '../components/MapaConsultorio';
 
 const REGISTRO_INICIAL = {
   nombres: '',
@@ -467,20 +468,12 @@ export default function AuthPortal({ initialMode = 'login' }) {
                           </div>
                         </div>
 
-                        <div>
-                          <label className="block text-xs font-semibold text-oxford-900 mb-1">Dirección del consultorio</label>
-                          <input
-                            type="text"
-                            required
-                            placeholder="Ej. Av. República E7-12, Of. 301"
-                            value={form.direccionConsultorio}
-                            onChange={(e) => updateField('direccionConsultorio', e.target.value)}
-                            className={inputBase}
-                          />
-                          {errores.direccionConsultorio && (
-                            <span className="text-[11px] text-coral-600 mt-0.5 block">{errores.direccionConsultorio}</span>
-                          )}
-                        </div>
+                        <SelectorUbicacionConsultorio
+                          value={form.direccionConsultorio}
+                          onChange={(val) => updateField('direccionConsultorio', val)}
+                          error={errores.direccionConsultorio}
+                          inputClassName={inputBase}
+                        />
 
                         <div>
                           <label className="block text-xs font-semibold text-oxford-900 mb-1">

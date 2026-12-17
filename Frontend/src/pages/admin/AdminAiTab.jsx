@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { Bot, Check, Clock, Save } from 'lucide-react';
-import { configAgente } from '../../data/demoAdmin';
+import { useEffect, useState } from 'react';
+import { Bot, Check, Clock, Loader2, Save } from 'lucide-react';
+import { api } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 
 const PARAMETROS = [
@@ -11,30 +12,85 @@ const PARAMETROS = [
 
 // RF-012: configuración de parámetros del agente conversacional.
 export default function AdminAiTab() {
+  const { token } = useAuth();
   const { showToast } = useToast();
-  const [form, setForm] = useState(configAgente);
+
+  const [form, setForm] = useState(null);
   const [errores, setErrores] = useState({});
+  const [guardando, setGuardando] = useState(false);
   const [guardado, setGuardado] = useState(false);
+
+  useEffect(() => {
+    api('/admin/agente', { token })
+      .then((d) => setForm(d))
+      .catch((e) => {
+        showToast(e.message, 'error');
+        setForm({
+          activo: true,
+          horasMinimasAntelacion: 24,
+          opcionesPropuestas: 3,
+          diasBusqueda: 14,
+          mensajeBienvenida: '',
+          retroalimentacion: '',
+        });
+      });
+  }, [token, showToast]);
+
+  if (!form) {
+    return (
+      <div className="bg-white rounded-2xl border border-slate-200 p-12 flex items-center justify-center gap-2 text-xs text-slate-500">
+        <Loader2 className="w-4 h-4 animate-spin" /> Cargando parámetros del asistente…
+      </div>
+    );
+  }
 
   function cambiar(e) {
     const { name, value, type, checked } = e.target;
     setForm((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
+    setErrores((prev) => ({ ...prev, [name]: undefined }));
     setGuardado(false);
   }
 
-  function guardar(e) {
+  async function guardar(e) {
     e.preventDefault();
     const nuevos = {};
     for (const [campo, min, max] of PARAMETROS) {
       const n = Number(form[campo]);
       if (!Number.isInteger(n) || n < min || n > max) {
-        nuevos[campo] = `Ingrese un valor entre ${min} y ${max}.`;
+        nuevos[campo] = `Ingrese un valor entero entre ${min} y ${max}.`;
       }
     }
+    if (String(form.mensajeBienvenida || '').trim().length < 5) {
+      nuevos.mensajeBienvenida = 'Ingrese un mensaje de bienvenida (mínimo 5 caracteres).';
+    }
     setErrores(nuevos);
-    if (Object.keys(nuevos).length === 0) {
+    if (Object.keys(nuevos).length) return;
+
+    setGuardando(true);
+    try {
+      const d = await api('/admin/agente', {
+        method: 'PUT',
+        token,
+        body: {
+          activo: Boolean(form.activo),
+          horasMinimasAntelacion: Number(form.horasMinimasAntelacion),
+          opcionesPropuestas: Number(form.opcionesPropuestas),
+          diasBusqueda: Number(form.diasBusqueda),
+          mensajeBienvenida: form.mensajeBienvenida.trim(),
+          retroalimentacion: form.retroalimentacion?.trim() || null,
+        },
+      });
+      setForm(d.config);
       setGuardado(true);
-      showToast('Cambios guardados.', 'success');
+      showToast('Parámetros del asistente actualizados.', 'success');
+    } catch (err) {
+      if (err.status === 400 && Object.keys(err.detalles || {}).length) {
+        setErrores(err.detalles);
+      } else {
+        showToast(err.message, 'error');
+      }
+    } finally {
+      setGuardando(false);
     }
   }
 
@@ -54,7 +110,7 @@ export default function AdminAiTab() {
             <div className="text-[11px] text-slate-500">Los pacientes podrán re-agendar sus citas mediante el chat.</div>
           </div>
           <label className="relative inline-flex items-center cursor-pointer">
-            <input type="checkbox" name="activo" checked={form.activo} onChange={cambiar} className="sr-only peer" />
+            <input type="checkbox" name="activo" checked={Boolean(form.activo)} onChange={cambiar} className="sr-only peer" />
             <div className="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:bg-clinical-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full" />
           </label>
         </div>
@@ -93,10 +149,16 @@ export default function AdminAiTab() {
           <textarea
             name="mensajeBienvenida"
             rows={3}
+            maxLength={500}
             value={form.mensajeBienvenida}
             onChange={cambiar}
-            className="w-full px-3 py-2.5 text-xs rounded-xl border border-slate-300 focus:border-clinical-600 outline-none text-oxford-900"
+            className={`w-full px-3 py-2.5 text-xs rounded-xl border outline-none text-oxford-900 ${
+              errores.mensajeBienvenida ? 'border-coral-500' : 'border-slate-300 focus:border-clinical-600'
+            }`}
           />
+          {errores.mensajeBienvenida && (
+            <span className="text-[11px] text-coral-600 font-semibold mt-0.5 block">{errores.mensajeBienvenida}</span>
+          )}
         </div>
 
         <div className="flex items-center justify-between pt-2 border-t border-slate-100">
@@ -109,9 +171,10 @@ export default function AdminAiTab() {
           )}
           <button
             type="submit"
-            className="px-4 py-2.5 rounded-xl bg-clinical-600 hover:bg-clinical-700 text-white font-bold text-xs shadow-sm transition flex items-center gap-1.5"
+            disabled={guardando}
+            className="px-4 py-2.5 rounded-xl bg-clinical-600 hover:bg-clinical-700 disabled:opacity-60 text-white font-bold text-xs shadow-sm transition flex items-center gap-1.5"
           >
-            <Save className="w-4 h-4" /> Guardar cambios
+            {guardando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Guardar cambios
           </button>
         </div>
       </form>

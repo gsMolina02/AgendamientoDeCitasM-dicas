@@ -3,6 +3,7 @@ import { useAuth } from './context/AuthContext';
 import RutaProtegida from './components/RutaProtegida';
 import AuthPortal from './pages/AuthPortal';
 import Verificar from './pages/Verificar';
+import Recuperar from './pages/Recuperar';
 import AdminPortal from './pages/admin/AdminPortal';
 import PacientePortal from './pages/paciente/PacientePortal';
 import MedicoPortal from './pages/medico/MedicoPortal';
@@ -32,6 +33,7 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<SoloInvitado><AuthPortal initialMode="login" /></SoloInvitado>} />
         <Route path="/registro" element={<SoloInvitado><AuthPortal initialMode="register" /></SoloInvitado>} />
+        <Route path="/recuperar" element={<SoloInvitado><Recuperar /></SoloInvitado>} />
         <Route path="/verificar" element={<Verificar />} />
         <Route
           path="/admin/*"

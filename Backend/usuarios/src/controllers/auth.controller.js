@@ -1,10 +1,15 @@
+const fs = require('fs');
+const path = require('path');
 const { HttpError, firmarToken } = require('@citasmed/compartido');
+const { DIRECTORIO_LICENCIAS } = require('../middlewares/licencia');
 const v = require('../utils/validaciones');
+const { crearControlIntentos } = require('../utils/intentosLogin');
 const auth = require('../services/auth.service');
 const cuentas = require('../services/cuentas.service');
-const { enviarCodigoActivacion } = require('../services/notificaciones.cliente');
+const { enviarCodigoActivacion, enviarCodigoRecuperacion } = require('../services/notificaciones.cliente');
 
 const normalizarEmail = (email) => String(email || '').trim().toLowerCase();
+const controlIntentos = crearControlIntentos();
 
 // RF-001: Registro de cuenta de paciente con verificación por correo.
 async function registrarPaciente(req, res) {
@@ -19,7 +24,7 @@ async function registrarPaciente(req, res) {
   if (!v.validarCedula(cedula)) errores.cedula = 'El número de cédula ingresado es inválido';
   if (!v.validarTelefono(telefono)) errores.telefono = 'Número de teléfono inválido';
   if (!v.validarPassword(password)) {
-    errores.password = 'La contraseña debe tener entre 8 y 16 caracteres e incluir al menos un carácter especial';
+    errores.password = v.MSG_PASSWORD;
   } else if (password !== confirmarPassword) {
     errores.confirmarPassword = 'Las contraseñas no coinciden';
   }
@@ -43,6 +48,84 @@ async function registrarPaciente(req, res) {
 
   res.status(201).json({
     mensaje: `Registro exitoso. Enviamos un código de activación a ${email}. Expira en ${auth.MINUTOS_EXPIRACION_CODIGO} minutos.`,
+    email,
+  });
+}
+
+const limpiarArchivo = (archivo) => (archivo?.path ? fs.promises.unlink(archivo.path).catch(() => {}) : Promise.resolve());
+
+// RF-003: Auto-registro de médico con licencia profesional adjunta (queda pendiente de aprobación).
+async function registrarMedico(req, res) {
+  const email = normalizarEmail(req.body.email);
+  const datos = { ...req.body, email };
+
+  const errores = v.validarRegistroMedico(datos, req.file);
+  if (Object.keys(errores).length) {
+    await limpiarArchivo(req.file);
+    throw new HttpError(400, 'Revise los datos del registro médico', errores);
+  }
+
+  const existente = await cuentas.buscarPorCorreo(email);
+  const puedeSubsanar =
+    existente &&
+    existente.persona?.cedula === datos.cedula &&
+    existente.estado === 'pendiente' &&
+    existente.medico?.estadoSolicitud === 'pendiente' &&
+    Boolean(existente.medico?.fechaRevision);
+
+  if (puedeSubsanar) {
+    try {
+      const { licenciaAnterior } = await cuentas.actualizarSolicitudMedico(existente, {
+        nombres: String(datos.nombres).trim(),
+        fechaNacimiento: datos.fechaNacimiento,
+        direccion: String(datos.direccion).trim(),
+        telefono: datos.telefono,
+        password: datos.password,
+        nombreConsultorio: String(datos.nombreConsultorio).trim(),
+        direccionConsultorio: String(datos.direccionConsultorio).trim(),
+        modalidadAtencion: datos.modalidadAtencion,
+        licenciaProfesional: req.file.filename,
+      });
+      if (licenciaAnterior && licenciaAnterior !== req.file.filename) {
+        await fs.promises.unlink(path.join(DIRECTORIO_LICENCIAS, path.basename(licenciaAnterior))).catch(() => {});
+      }
+    } catch (err) {
+      await limpiarArchivo(req.file);
+      throw err;
+    }
+
+    return res.status(200).json({
+      mensaje: 'Documentación reenviada correctamente. El administrador revisará nuevamente su solicitud.',
+      email,
+    });
+  }
+
+  if (await cuentas.existeCuenta(email, datos.cedula)) {
+    await limpiarArchivo(req.file);
+    throw new HttpError(409, 'Ya existe una cuenta registrada con ese correo electrónico o cédula');
+  }
+
+  try {
+    await cuentas.registrarMedico({
+      nombres: String(datos.nombres).trim(),
+      fechaNacimiento: datos.fechaNacimiento,
+      direccion: String(datos.direccion).trim(),
+      cedula: datos.cedula,
+      telefono: datos.telefono,
+      correo: email,
+      password: datos.password,
+      nombreConsultorio: String(datos.nombreConsultorio).trim(),
+      direccionConsultorio: String(datos.direccionConsultorio).trim(),
+      modalidadAtencion: datos.modalidadAtencion,
+      licenciaProfesional: req.file.filename,
+    });
+  } catch (err) {
+    await limpiarArchivo(req.file);
+    throw err;
+  }
+
+  res.status(201).json({
+    mensaje: 'Solicitud enviada correctamente. El administrador revisará su licencia profesional antes de habilitar su cuenta.',
     email,
   });
 }
@@ -95,14 +178,33 @@ function mensajeEstado(usuario) {
   }
 }
 
-// RF-008: Autenticación e inicio de sesión.
+// RF-008 / RN-10: Autenticación e inicio de sesión con bloqueo temporal tras 5 intentos fallidos.
 async function login(req, res) {
   const email = normalizarEmail(req.body.email);
   const { password } = req.body;
 
+  const bloqueo = controlIntentos.estaBloqueado(email);
+  if (bloqueo.bloqueado) {
+    throw new HttpError(
+      429,
+      `Cuenta bloqueada temporalmente por demasiados intentos fallidos. Intente nuevamente en ${bloqueo.minutosRestantes} minuto(s).`
+    );
+  }
+
   const usuario = email ? await cuentas.buscarPorCorreo(email) : null;
   const valido = usuario && password && (await auth.compararPassword(String(password), usuario.contrasenaHash));
-  if (!valido) throw new HttpError(401, 'Correo o contraseña incorrectos');
+  if (!valido) {
+    const resultado = controlIntentos.registrarFallo(email);
+    if (resultado.bloqueado) {
+      throw new HttpError(
+        429,
+        `Superó el máximo de intentos fallidos. El acceso permanecerá bloqueado durante ${resultado.minutosRestantes} minutos.`
+      );
+    }
+    throw new HttpError(401, 'Correo o contraseña incorrectos');
+  }
+
+  controlIntentos.limpiar(email);
 
   if (usuario.estado !== 'activa') {
     throw new HttpError(403, mensajeEstado(usuario), { estado: usuario.estado, rol: usuario.rol });
@@ -115,4 +217,58 @@ async function perfil(req, res) {
   res.json({ usuario: req.usuario.toPublic() });
 }
 
-module.exports = { registrarPaciente, verificarCuenta, reenviarCodigo, login, perfil };
+// RF-014 paso 1: solicita un código temporal de 6 dígitos para recuperar la contraseña.
+async function solicitarRecuperacion(req, res) {
+  const email = normalizarEmail(req.body.email);
+  if (!v.validarEmail(email)) {
+    throw new HttpError(400, 'Correo electrónico inválido', { email: 'Ingrese un correo electrónico válido' });
+  }
+
+  const usuario = await cuentas.buscarPorCorreo(email);
+  if (usuario && usuario.estado === 'activa') {
+    const codigo = await cuentas.nuevoToken(usuario.id);
+    await enviarCodigoRecuperacion(usuario, codigo);
+  }
+
+  // Respuesta genérica para no revelar si el correo existe.
+  res.json({
+    mensaje: `Si existe una cuenta activa con ese correo, enviamos un código de recuperación válido por ${auth.MINUTOS_EXPIRACION_CODIGO} minutos.`,
+  });
+}
+
+// RF-014 paso 2: verifica el código y actualiza la contraseña.
+async function restablecerContrasena(req, res) {
+  const email = normalizarEmail(req.body.email);
+  const codigo = String(req.body.codigo || '').trim();
+  const { password, confirmarPassword } = req.body;
+
+  const errores = v.validarRestablecimiento({ email, codigo, password, confirmarPassword });
+  if (Object.keys(errores).length) throw new HttpError(400, 'Revise los datos ingresados', errores);
+
+  const usuario = await cuentas.buscarPorCorreo(email);
+  if (!usuario || usuario.estado !== 'activa') {
+    throw new HttpError(400, 'No se pudo validar el código de recuperación para ese correo');
+  }
+
+  const token = await cuentas.tokenVigente(usuario.id);
+  if (!token || token.fechaExpiracion < new Date()) {
+    throw new HttpError(410, 'El código ha expirado. Solicite un nuevo código de recuperación');
+  }
+  if (!auth.codigoCoincide(codigo, token.codigoHash)) {
+    throw new HttpError(400, 'El código de recuperación es incorrecto');
+  }
+
+  await cuentas.actualizarContrasena(usuario, token, password);
+  res.json({ mensaje: 'Contraseña actualizada correctamente. Ya puede iniciar sesión.' });
+}
+
+module.exports = {
+  registrarPaciente,
+  registrarMedico,
+  verificarCuenta,
+  reenviarCodigo,
+  login,
+  perfil,
+  solicitarRecuperacion,
+  restablecerContrasena,
+};

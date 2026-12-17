@@ -15,11 +15,14 @@ function validarCedula(cedula) {
   return verificador === Number(cedula[9]);
 }
 
-// RF-001 paso 5: entre 8 y 16 caracteres y al menos un carácter especial.
+const MSG_PASSWORD =
+  'La contraseña debe tener entre 8 y 16 caracteres e incluir al menos una mayúscula, un número y un carácter especial';
+
+// RF-001 / RNF-03: entre 8 y 16 caracteres, con al menos una mayúscula, un número y un carácter especial.
 function validarPassword(password) {
   if (typeof password !== 'string') return false;
   if (password.length < 8 || password.length > 16) return false;
-  return /[^A-Za-z0-9]/.test(password);
+  return /[A-Z]/.test(password) && /\d/.test(password) && /[^A-Za-z0-9]/.test(password);
 }
 
 function validarEmail(email) {
@@ -36,4 +39,92 @@ function validarFecha(fecha) {
   return !Number.isNaN(d.getTime()) && d < new Date();
 }
 
-module.exports = { validarCedula, validarPassword, validarEmail, validarTelefono, validarFecha };
+// RF-014: validación de datos para restablecer contraseña.
+function validarRestablecimiento({ email, codigo, password, confirmarPassword } = {}) {
+  const errores = {};
+  if (!validarEmail(email)) errores.email = 'Correo electrónico inválido';
+  if (!/^\d{6}$/.test(String(codigo || '').trim())) errores.codigo = 'Ingrese el código de 6 dígitos';
+  if (!validarPassword(password)) {
+    errores.password = MSG_PASSWORD;
+  } else if (password !== confirmarPassword) {
+    errores.confirmarPassword = 'Las contraseñas no coinciden';
+  }
+  return errores;
+}
+
+const MODALIDADES_MEDICO = ['presencial', 'virtual', 'mixta'];
+const DECISIONES_MEDICO = ['aprobar', 'subsanar', 'rechazar'];
+
+// RF-003: validación del auto-registro de médico con licencia adjunta.
+function validarRegistroMedico(datos = {}, archivo = null) {
+  const errores = {};
+  if (!datos.nombres || String(datos.nombres).trim().length < 3) errores.nombres = 'Ingrese sus nombres completos';
+  if (!validarFecha(datos.fechaNacimiento)) errores.fechaNacimiento = 'Fecha de nacimiento inválida';
+  if (!validarEmail(datos.email)) errores.email = 'Correo electrónico inválido';
+  if (!datos.direccion || String(datos.direccion).trim().length < 5) errores.direccion = 'Ingrese su dirección';
+  if (!validarCedula(datos.cedula)) errores.cedula = 'El número de cédula ingresado es inválido';
+  if (!validarTelefono(datos.telefono)) errores.telefono = 'Número de teléfono inválido';
+  if (!validarPassword(datos.password)) {
+    errores.password = MSG_PASSWORD;
+  } else if (datos.password !== datos.confirmarPassword) {
+    errores.confirmarPassword = 'Las contraseñas no coinciden';
+  }
+  if (!datos.nombreConsultorio || String(datos.nombreConsultorio).trim().length < 3) {
+    errores.nombreConsultorio = 'Ingrese el nombre de su consultorio';
+  }
+  if (!datos.direccionConsultorio || String(datos.direccionConsultorio).trim().length < 5) {
+    errores.direccionConsultorio = 'Ingrese la dirección del consultorio';
+  }
+  if (!MODALIDADES_MEDICO.includes(datos.modalidadAtencion)) {
+    errores.modalidadAtencion = 'Seleccione una modalidad de atención válida';
+  }
+  if (!archivo) errores.licencia = 'Adjunte su licencia profesional en formato PDF (máx. 5 MB)';
+  return errores;
+}
+
+// RF-006: validación de la decisión del administrador sobre una solicitud de médico.
+function validarResolucionMedico({ decision, observacion } = {}) {
+  const errores = {};
+  if (!DECISIONES_MEDICO.includes(decision)) {
+    errores.decision = 'Seleccione una decisión válida (aprobar, subsanar o rechazar)';
+  }
+  const obs = observacion !== undefined && observacion !== null ? String(observacion).trim() : '';
+  if (decision === 'subsanar' || decision === 'rechazar') {
+    if (obs.length < 5) errores.observacion = 'Indique el motivo u observación para el médico (mínimo 5 caracteres)';
+  }
+  if (obs.length > 255) errores.observacion = 'La observación no puede superar 255 caracteres';
+  return errores;
+}
+
+// RF-013: validación del cambio de estado (baja lógica o reactivación) de una cuenta.
+function validarCambioEstadoUsuario({ estado, motivo, esPropia = false } = {}) {
+  const errores = {};
+  if (!['inactiva', 'activa'].includes(estado)) {
+    errores.estado = 'Indique si desea desactivar (inactiva) o reactivar (activa) la cuenta';
+  }
+  if (esPropia && estado === 'inactiva') {
+    errores.estado = 'No puede dar de baja su propia cuenta de administrador';
+  }
+  const texto = motivo !== undefined && motivo !== null ? String(motivo).trim() : '';
+  if (estado === 'inactiva' && texto.length < 5) {
+    errores.motivo = 'Indique el motivo de la baja lógica (mínimo 5 caracteres)';
+  }
+  if (texto.length > 255) {
+    errores.motivo = 'El motivo no puede superar 255 caracteres';
+  }
+  return errores;
+}
+
+module.exports = {
+  MSG_PASSWORD,
+  DECISIONES_MEDICO,
+  validarCedula,
+  validarPassword,
+  validarEmail,
+  validarTelefono,
+  validarFecha,
+  validarRestablecimiento,
+  validarRegistroMedico,
+  validarResolucionMedico,
+  validarCambioEstadoUsuario,
+};

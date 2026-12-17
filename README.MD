@@ -2,8 +2,9 @@
 
 | Capa | Tecnología |
 |------|------------|
-| Backend | Node.js 18+ (Docker: Node 22), Express 4, Sequelize 6, JWT, bcrypt, Nodemailer (Resend), Anthropic SDK |
-| Arquitectura | API Gateway + 3 microservicios, npm workspaces, Docker Compose |
+| Backend (Node.js) | Node.js 18+ (Docker: Node 22), Express 4, Sequelize 6, JWT, bcrypt, Multer, Nodemailer (Resend), Anthropic SDK |
+| Backend (Python) | Python 3.12, FastAPI, Uvicorn, psycopg 3, PyJWT, httpx, ReportLab (MS4 Reportes) |
+| Arquitectura | API Gateway + 4 microservicios (políglota Node.js + Python), npm workspaces, Docker Compose |
 | Base de datos | Supabase (PostgreSQL 17), un esquema por microservicio |
 | Frontend | React 18 + Vite + Tailwind, React Router |
 
@@ -16,36 +17,37 @@
                                     v
                     +-------------------------------+
                     |   API Gateway  :4000          |   única entrada pública
-                    |   CORS, enrutamiento,         |   GET /api/health = salud de los 3
+                    |   CORS, enrutamiento,         |   GET /api/health = salud de los 4
                     |   no reenvía /internal        |
                     +-------------------------------+
-                      |              |             |
-          /api/auth   |  /api/medicos, /calendario,| /api/notificaciones
-          /api/admin/ |  /citas, /agente,          |
-          usuarios,   |  /reportes, /admin/agente  |
-          medicos     |              |             |
-                      v              v             v
-          +--------------+   +--------------+   +------------------+
-          | MS1 Usuarios |   | MS2 Citas    |   | MS3              |
-          | :4001        |   | :4002        |   | Notificaciones   |
-          |              |<--| valida cuenta|   | :4003            |
-          | registro,    |   | y pide datos |   |                  |
-          | login, JWT,  |   | de usuarios  |-->| correos (Resend),|
-          | perfiles     |   | calendario,  |   | plantillas,      |
-          |              |-->| citas, IA,   |   | reintentos,      |
-          |              |   | recordatorios|   | bitácora         |
-          +--------------+   +--------------+   +------------------+
-                 |                  |                    |
-          esquema "usuarios"  esquema "citas"   esquema "notificaciones"
-                 \__________________|____________________/
-                          Supabase (PostgreSQL)
+            ___________|________|___________|___________
+           |                    |           |           |
+      /api/auth,           /api/medicos,  /api/       /api/reportes
+      /api/admin/          /calendario,   notificac.
+      usuarios, medicos    /citas, /agente,
+                           /admin/agente
+           v                    v           v           v
+    +--------------+   +--------------+  +----------+  +------------------+
+    | MS1 Usuarios |   | MS2 Citas    |  | MS3      |  | MS4 Reportes     |
+    | Node.js:4001 |   | Node.js:4002 |  | Notif.   |  | Python/FastAPI   |
+    |              |<--| valida cuenta|  | Node:4003|  | :4004            |
+    | registro,    |   | y pide datos |  |          |  |                  |
+    | login, JWT,  |   | de usuarios  |->| correos  |  | KPIs, gráficas,  |
+    | licencias,   |-->| calendario,  |  | (Resend),|  | exportación PDF  |
+    | bajas, admin |   | citas, IA    |  | bitácora |  | y CSV            |
+    +--------------+   +--------------+  +----------+  +------------------+
+           |                  |               |              |
+    esquema "usuarios"  esquema "citas" esquema "notif."  lectura citas + HTTP MS1
+           \__________________|_______________|______________/
+                            Supabase (PostgreSQL)
 
   ---> llamadas internas HTTP a /internal/* con el header x-servicio-token
-       MS1 -> MS3  POST /internal/correos/activacion     (código de activación)
+       MS1 -> MS3  POST /internal/correos/{activacion,recuperacion,solicitud-medico,estado-cuenta}
+       MS1 -> MS2  GET  /internal/citas/conteo-agendadas, POST /internal/citas/cancelar-por-baja
        MS2 -> MS1  GET  /internal/usuarios/:id, ?ids=, /internal/medicos
-       MS2 -> MS3  POST /internal/citas                   (confirmación, reprogramación,
-                                                           cancelación, recordatorio)
-       MS3 -> MS1  GET  /internal/usuarios/:id            (validar sesión del admin)
+       MS2 -> MS3  POST /internal/citas (confirmación, reprogramación, cancelación, recordatorio)
+       MS3 -> MS1  GET  /internal/usuarios/:id (validar sesión del admin)
+       MS4 -> MS1  GET  /internal/usuarios/:id, ?ids=, /internal/usuarios/resumen
 ```
 
 - **Cada servicio es dueño de sus tablas.** Ninguno lee el esquema de otro; entre servicios se guarda solo el id
@@ -137,10 +139,11 @@ Backend/
 ├── eslint.config.js      análisis estático de todo el backend
 ├── compartido/           librería común: env, conexión por esquema, JWT y roles, cliente entre servicios,
 │                         usuarios remotos con caché, app Express base, HttpError, fechas (zona Ecuador)
-├── usuarios/             MS1   src/{models, controllers, services, routes.js, seed.js}  test/
-├── citas/                MS2   src/{models, controllers, services, jobs, utils, routes.js, seed.js}  test/
-├── notificaciones/       MS3   src/{models, services, templates, routes.js}  test/
-├── gateway/              API Gateway  src/{app.js, rutas.js}  test/
+├── usuarios/             MS1 (Node.js)   src/{models, controllers, middlewares, services, utils, routes.js, seed.js}  test/
+├── citas/                MS2 (Node.js)   src/{models, controllers, services, jobs, utils, routes.js, seed.js}  test/
+├── notificaciones/       MS3 (Node.js)   src/{models, services, templates, routes.js}  test/
+├── reportes/             MS4 (Python)    app/{main.py, auth.py, db.py, metricas.py, servicio.py, config.py}  tests/
+├── gateway/              API Gateway     src/{app.js, rutas.js}  test/
 ├── bd/                   agendamientoCitas.sql: modelo físico de la base (fuente de la estructura)
 ├── e2e/                  prueba de extremo a extremo (3 servicios + gateway)
 └── scripts/              seed.js, dev-todos.js, prueba-humo.js, pruebas/utilidades.js
@@ -158,18 +161,25 @@ throw new HttpError(400, 'mensaje', { campo: 'detalle' });
 
 Todas las rutas se consumen por el gateway (`http://localhost:4000/api/...`).
 
-### MS1 Usuarios (puerto 4001)
+### MS1 Usuarios (Node.js — puerto 4001)
 | Método | Ruta | RF | Descripción |
 |--------|------|----|-------------|
-| POST | `/api/auth/registro` | RF-001 | Registro de paciente (queda `pendiente`, MS3 envía un código de 6 dígitos que expira en 15 min) |
+| POST | `/api/auth/registro` | RF-001 | Registro de paciente (queda `pendiente`, MS3 envía código de 6 dígitos que expira en 15 min) |
+| POST | `/api/auth/registro-medico` | RF-003 | Auto-registro de médico (`multipart/form-data`) con licencia PDF validada por firma binaria `%PDF-` (máx. 5 MB) |
 | POST | `/api/auth/verificar` | RF-001 | Activa la cuenta con `{ email, codigo }` |
 | POST | `/api/auth/reenviar-codigo` | RF-001 | Genera un código nuevo e invalida el anterior |
-| POST | `/api/auth/login` | RF-008 | `{ token, usuario }`; bloquea cuentas pendientes, inactivas o rechazadas |
+| POST | `/api/auth/login` | RF-008 | `{ token, usuario }`; bloqueo temporal de 15 min tras 5 fallos (RN-10) |
 | GET | `/api/auth/perfil` | RF-008 | Usuario autenticado |
-| GET | `/internal/usuarios/:id`, `/internal/usuarios?ids=1,2` | — | (interna) Datos sin cédula ni dirección |
-| GET | `/internal/medicos?activos=true&ids=` | — | (interna) Médicos activos y aprobados con su perfil |
+| POST | `/api/auth/recuperar` | RF-014 | Envía código temporal de 6 dígitos para recuperar contraseña |
+| POST | `/api/auth/restablecer` | RF-014 | Valida código y actualiza contraseña (política robusta RNF-03) |
+| GET | `/api/admin/medicos?estado` | RF-006 | (admin) Lista solicitudes de médicos y conteos por estado |
+| GET | `/api/admin/medicos/:id/licencia` | RF-006 | (admin) Visualización segura del PDF de licencia profesional |
+| PATCH | `/api/admin/medicos/:id` | RF-006 | (admin) Aprobar, solicitar subsanación o rechazar definitivamente |
+| GET | `/api/admin/usuarios` | RF-013 | (admin) Lista usuarios con citas futuras consultadas a MS2 |
+| PATCH | `/api/admin/usuarios/:id/estado` | RF-013 | (admin) Baja lógica (cancela citas futuras vía MS2) o reactivación |
+| GET | `/internal/usuarios/:id`, `?ids=`, `/resumen`, `/internal/medicos` | — | (internas) Datos y resúmenes de usuarios para otros servicios |
 
-### MS2 Citas (puerto 4002)
+### MS2 Citas (Node.js — puerto 4002)
 | Método | Ruta | RF | Descripción |
 |--------|------|----|-------------|
 | GET | `/api/medicos` | RF-002 | Médicos activos con horario: `[{ id, nombres, consultorio, direccion, modalidad, diasAtencion }]` |
@@ -180,18 +190,28 @@ Todas las rutas se consumen por el gateway (`http://localhost:4000/api/...`).
 | DELETE | `/api/citas/reservas/:id` | RF-015 | (paciente) Libera la reserva |
 | POST | `/api/citas` | RF-002 | (paciente) `{ reservaId, motivo, telefonoContacto, modalidad }`. 410 si la reserva expiró |
 | GET | `/api/citas/mias?estado&desde=hoy` | — | Citas del paciente o del médico |
+| PATCH | `/api/citas/:id/cancelar` | RF-009 | (paciente / médico) Cancela cita agendada (valida `horasMinimasAntelacion` para paciente, RN-07) y avisa a MS3 |
+| PATCH | `/api/citas/:id/asistencia` | RF-005 | (médico) Marca `atendida` o `inasistencia` con observaciones en citas de hoy ya iniciadas (RN-09) |
 | GET | `/api/agente` | RF-011 | (paciente) `{ activo, mensaje, horasMinimasAntelacion }`; inicia una conversación nueva |
 | POST | `/api/agente/mensaje` | RF-011 | (paciente) `{ mensaje, historial }` → `{ respuesta, citasReagendadas, conversacionId }` |
+| GET / PUT | `/api/admin/agente` | RF-012 | (admin) Consulta y actualización de parámetros del agente IA |
+| GET / POST | `/internal/citas/conteo-agendadas`, `/cancelar-por-baja` | RF-013 | (internas, MS1) Conteo y cancelación automática por baja de cuenta |
 
 Flujo de agendamiento en el frontend: elegir médico → disponibilidad → `POST reservas` (cuenta regresiva con
 `segundosRestantes`) → formulario → `POST /api/citas`. Si el usuario sale del formulario, `DELETE reservas/:id`.
 
-### MS3 Notificaciones (puerto 4003)
+### MS3 Notificaciones (Node.js — puerto 4003)
 | Método | Ruta | RF | Descripción |
 |--------|------|----|-------------|
 | GET | `/api/notificaciones?estado&tipo&citaId&limite` | RF-010 | (admin) Bitácora de correos y resumen de las últimas 24 h |
-| POST | `/internal/correos/activacion` | RF-001 | (interna, MS1) `{ usuarioId, nombres, email, codigo }` |
-| POST | `/internal/citas` | RF-010 | (interna, MS2) `{ tipo, cita, paciente, medico, extra: { anterior } }` → 202 |
+| POST | `/internal/correos/{activacion,recuperacion,solicitud-medico,estado-cuenta}` | RF-001/006/013/014 | (internas, MS1) Envío de correos de cuentas y códigos |
+| POST | `/internal/citas` | RF-009/010 | (interna, MS2) `{ tipo, cita, paciente, medico, extra: { anterior } }` → 202 |
+
+### MS4 Reportes (Python + FastAPI — puerto 4004)
+| Método | Ruta | RF | Descripción |
+|--------|------|----|-------------|
+| GET | `/api/reportes/resumen?desde&hasta&dias` | RF-007 | (admin / médico) Indicadores KPI, serie diaria, desglose por modalidad y detalle de citas |
+| GET | `/api/reportes/exportar?formato=pdf\|csv&desde&hasta` | RF-007 | (admin / médico) Descarga del reporte en PDF (ReportLab) o CSV (UTF-8 Excel) |
 
 ### Gateway (puerto 4000)
 | Método | Ruta | Descripción |
@@ -202,35 +222,20 @@ Flujo de agendamiento en el frontend: elegir médico → disponibilidad → `POS
 | RF | Descripción | Servicio | Estado |
 |----|-------------|----------|--------|
 | RF-001 | Registro de paciente y verificación por correo | MS1 + MS3 | Hecho |
-| RF-002 | Agendar cita | MS2 | API lista |
-| RF-003 | Auto-registro de médico (con licencia adjunta) | MS1 | Pendiente (Daniela) |
+| RF-002 | Agendar cita | MS2 | Hecho |
+| RF-003 | Auto-registro de médico (con licencia PDF validada `%PDF-`) | MS1 | Hecho |
 | RF-004 | Calendario laboral del médico | MS2 | Hecho |
-| RF-005 | Registrar asistencia (Atendida / Inasistencia) | MS2 | Pendiente (Daniela) |
-| RF-006 | Aprobación de médicos por el administrador | MS1 | Interfaz con datos de ejemplo; falta API (Daniela) |
-| RF-007 | Reportes estadísticos | MS2 | Pendiente (Daniela) |
-| RF-008 | Autenticación e inicio de sesión (JWT + roles) | MS1 | Hecho |
-| RF-009 | Cancelar cita | MS2 + MS3 | Pendiente (Daniela); plantilla de correo lista |
+| RF-005 | Registrar asistencia (Atendida / Inasistencia) | MS2 | Hecho |
+| RF-006 | Aprobación, subsanación y rechazo de médicos con visor PDF | MS1 + MS3 | Hecho |
+| RF-007 | Reportes estadísticos y exportación PDF/CSV (Admin y Médico) | MS4 (Python/FastAPI) | Hecho |
+| RF-008 | Autenticación e inicio de sesión (JWT + roles + bloqueo RN-10) | MS1 | Hecho |
+| RF-009 | Cancelar cita (paciente y médico) con antelación mínima (RN-07) | MS2 + MS3 | Hecho |
 | RF-010 | Notificaciones y recordatorio 24 h | MS3 (+ job en MS2) | Hecho |
 | RF-011 | Re-agendar con agente de IA | MS2 | Hecho |
-| RF-012 | Parámetros del agente de IA | MS2 | Interfaz con datos de ejemplo; falta API (Daniela) |
-| RF-013 | Baja lógica de cuentas | MS1 | Interfaz con datos de ejemplo; falta API (Daniela). La revocación de sesiones ya funciona |
-| RF-014 | Recuperación de contraseña | MS1 | Pendiente (Daniela) |
+| RF-012 | Parámetros del agente de IA | MS2 | Hecho |
+| RF-013 | Baja lógica de cuentas con cancelación automática de citas futuras | MS1 + MS2 + MS3 | Hecho |
+| RF-014 | Recuperación de contraseña por código temporal | MS1 + MS3 | Hecho |
 | RF-015 | Bloqueo preventivo de turnos | MS2 | Hecho |
-
-## Dónde va cada RF pendiente
-
-Las tablas y columnas ya existen y el gateway ya reenvía las rutas. Solo falta el controlador y la ruta.
-
-| RF | Servicio y archivo | Ruta sugerida | Qué usar |
-|----|--------------------|---------------|----------|
-| RF-003 | MS1 `usuarios/src/routes.js` y un controlador nuevo | `POST /api/auth/registro-medico` | En una transacción: `persona`, `usuario` (estado `pendiente`), `poseer` con el rol `medico` y `medico` (`licencia_profesional`, `estado_solicitud = 'pendiente'`). Seguir el ejemplo de `cuentas.service.js → registrarPaciente` |
-| RF-006 | MS1 | `GET /api/admin/medicos?estado=pendiente`, `PATCH /api/admin/medicos/:id` | `medico.estado_solicitud` (`aprobada` / `rechazada`), `fecha_revision`, `observacion_revision`, `revisado_por = req.usuario.id`; `usuario.estado` pasa a `activa` o `rechazada`. Proteger con `permitirRoles('admin')` |
-| RF-013 | MS1 | `PATCH /api/admin/usuarios/:id/estado` | `usuario.estado = 'inactiva'`, `motivo_baja`, `fecha_baja`, `dado_de_baja_por`. El acceso se corta solo en los 3 servicios |
-| RF-014 | MS1 | `POST /api/auth/recuperar`, `POST /api/auth/restablecer` | `token_verificacion` (`cuentas.service.js → nuevoToken`); para el correo, agregar a MS3 una ruta interna parecida a `/internal/correos/activacion` |
-| RF-005 | MS2 `citas/src/routes.js` | `PATCH /api/citas/:id/asistencia` | `cita.estado` (`atendida` / `inasistencia`) y `cita.observaciones`; solo citas propias del médico |
-| RF-009 | MS2 | `PATCH /api/citas/:id/cancelar` | `cita.estado = 'cancelada'` + fila en `cita_cancelada` (`motivo`, `cancelada_por`) en una transacción; luego `notificarCita(cita, 'cancelacion')` de `services/notificaciones.cliente.js` |
-| RF-007 | MS2 | `GET /api/reportes/...` | Consultas sobre `cita` y `reagendamiento`; los nombres con `services/personas.js` |
-| RF-012 | MS2 | `GET / PUT /api/admin/agente` | `AgenteIA.obtener()` y validar con `AgenteIA.RANGOS` |
 
 ## Pruebas y análisis estático
 
@@ -263,10 +268,11 @@ hacia `Pruebas` y `master`.
 
 | Job | Qué valida |
 |---|---|
-| `validar-backend` | ESLint, pruebas unitarias de todos los servicios y cobertura (artefacto `cobertura-backend`) |
+| `validar-backend` | ESLint, pruebas unitarias de todos los servicios Node.js y cobertura (artefacto `cobertura-backend`) |
+| `validar-reportes` | Ruff (lint) y pytest del microservicio MS4 Reportes en Python + FastAPI |
 | `validar-frontend` | ESLint y build de Vite (artefacto `frontend-dist`) |
-| `imagenes-docker` | Construye la imagen de cada servicio |
-| `integracion-postgres` | PostgreSQL 17 efímero: carga el script SQL, `npm run seed`, pruebas de integración de MS1 y de extremo a extremo, arranca los 4 procesos y ejecuta la prueba de humo por el gateway. Nunca usa Supabase |
+| `imagenes-docker` | Construye la imagen de cada servicio (4 Node.js + 1 Python) |
+| `integracion-postgres` | PostgreSQL 17 efímero: carga el script SQL, `npm run seed`, pruebas de integración de MS1 y de extremo a extremo, arranca los 5 procesos (incluyendo MS4 Python) y ejecuta la prueba de humo por el gateway. Nunca usa Supabase |
 
 **CD** (`.github/workflows/release.yml`): al subir un tag `vX.Y.Z` creado sobre `master`, repite el CI completo y publica
 un GitHub Release con `citasmed-frontend-vX.Y.Z.zip`, `citasmed-backend-vX.Y.Z.tar.gz` (servicios, gateway, código común

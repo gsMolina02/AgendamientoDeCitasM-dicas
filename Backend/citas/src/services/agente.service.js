@@ -6,7 +6,7 @@ const { modalidadPermitida } = require('../utils/agenda');
 const { disponibilidad } = require('./calendario.service');
 const { reagendarCita } = require('./citas.service');
 const { usuarios } = require('./personas');
-const { normalizarHistorial, textoDe } = require('../utils/historial');
+const { normalizarHistorial, textoDe, validarConfigAgente } = require('../utils/historial');
 
 const MAX_ITERACIONES = 6;
 const MSG_FALLBACK = 'El asistente no está disponible en este momento. Puede reprogramar su cita desde el agendamiento estándar.';
@@ -246,4 +246,28 @@ async function bienvenida(paciente) {
   };
 }
 
-module.exports = { conversar, bienvenida, normalizarHistorial, HERRAMIENTAS };
+function configPublica(config) {
+  return {
+    activo: config.activo,
+    horasMinimasAntelacion: config.horasMinimasAntelacion,
+    opcionesPropuestas: config.opcionesPropuestas,
+    diasBusqueda: config.diasBusqueda,
+    mensajeBienvenida: config.mensajeBienvenida,
+    retroalimentacion: config.retroalimentacion ?? '',
+  };
+}
+
+// RF-012: consulta y actualización de parámetros del agente por el administrador.
+async function obtenerConfig() {
+  return configPublica(await AgenteIA.obtener());
+}
+
+async function actualizarConfig(entrada) {
+  const { datos, errores } = validarConfigAgente(entrada, AgenteIA.RANGOS);
+  if (Object.keys(errores).length) throw new HttpError(400, 'Revise los parámetros del asistente', errores);
+  const config = await AgenteIA.obtener();
+  await config.update(datos);
+  return configPublica(config);
+}
+
+module.exports = { conversar, bienvenida, obtenerConfig, actualizarConfig, normalizarHistorial, HERRAMIENTAS };

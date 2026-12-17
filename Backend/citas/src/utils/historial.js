@@ -24,4 +24,38 @@ const textoDe = (content) =>
     .join('\n')
     .trim();
 
-module.exports = { MAX_HISTORIAL, normalizarHistorial, textoDe };
+// Validación pura de los parámetros del agente conversacional (RF-012).
+function validarConfigAgente(entrada = {}, rangos) {
+  const errores = {};
+  const datos = {};
+
+  if (typeof entrada.activo !== 'boolean') {
+    errores.activo = 'Indique si el asistente está habilitado';
+  } else {
+    datos.activo = entrada.activo;
+  }
+
+  for (const [campo, [min, max]] of Object.entries(rangos)) {
+    const n = Number(entrada[campo]);
+    if (!Number.isInteger(n) || n < min || n > max) {
+      errores[campo] = `Ingrese un valor entero entre ${min} y ${max}`;
+    } else {
+      datos[campo] = n;
+    }
+  }
+
+  const bienvenida = typeof entrada.mensajeBienvenida === 'string' ? entrada.mensajeBienvenida.trim() : '';
+  if (bienvenida.length < 5) errores.mensajeBienvenida = 'Ingrese un mensaje de bienvenida (mínimo 5 caracteres)';
+  else if (bienvenida.length > 500) errores.mensajeBienvenida = 'El mensaje de bienvenida no puede superar 500 caracteres';
+  else datos.mensajeBienvenida = bienvenida;
+
+  if (entrada.retroalimentacion !== undefined && entrada.retroalimentacion !== null) {
+    const retro = String(entrada.retroalimentacion).trim();
+    if (retro.length > 500) errores.retroalimentacion = 'La retroalimentación no puede superar 500 caracteres';
+    else datos.retroalimentacion = retro || null;
+  }
+
+  return { datos, errores };
+}
+
+module.exports = { MAX_HISTORIAL, normalizarHistorial, textoDe, validarConfigAgente };

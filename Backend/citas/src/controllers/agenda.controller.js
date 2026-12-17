@@ -45,9 +45,25 @@ async function confirmarCita(req, res) {
 
 const misCitas = async (req, res) => res.json(await citas.misCitas(req.usuario, req.query));
 
-// ---- Agente conversacional (RF-011) ----
+async function cancelarCita(req, res) {
+  const cita = await citas.cancelarCita(req.usuario, req.params.id, req.body);
+  res.json({ mensaje: 'Cita cancelada correctamente', cita });
+}
+
+async function registrarAsistencia(req, res) {
+  const cita = await citas.registrarAsistencia(req.usuario.id, req.params.id, req.body);
+  res.json({ mensaje: 'Asistencia registrada correctamente', cita });
+}
+
+// ---- Agente conversacional (RF-011, RF-012) ----
 const bienvenidaAgente = async (req, res) => res.json(await agente.bienvenida(req.usuario));
 const mensajeAgente = async (req, res) => res.json(await agente.conversar(req.usuario, req.body));
+const obtenerConfigAgente = async (_req, res) => res.json(await agente.obtenerConfig());
+
+async function guardarConfigAgente(req, res) {
+  const config = await agente.actualizarConfig(req.body);
+  res.json({ mensaje: 'Parámetros del asistente actualizados', config });
+}
 
 module.exports = {
   listarMedicos,
@@ -59,6 +75,10 @@ module.exports = {
   liberarReserva,
   confirmarCita,
   misCitas,
+  cancelarCita,
+  registrarAsistencia,
   bienvenidaAgente,
   mensajeAgente,
+  obtenerConfigAgente,
+  guardarConfigAgente,
 };

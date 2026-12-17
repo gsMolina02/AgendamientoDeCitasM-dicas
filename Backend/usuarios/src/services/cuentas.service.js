@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { sequelize, Persona, Usuario, Rol, Poseer, TokenVerificacion, Paciente, INCLUIR_USUARIO } = require('../models');
+const { sequelize, Persona, Usuario, Rol, Poseer, TokenVerificacion, Paciente, Medico, INCLUIR_USUARIO } = require('../models');
 const auth = require('./auth.service');
 
 // Acceso a las cuentas: arma el usuario completo (persona, roles y perfil de médico).
@@ -40,6 +40,83 @@ async function registrarPaciente({ nombres, fechaNacimiento, direccion, cedula, 
   });
 }
 
+/**
+ * RF-003: crea persona, usuario (pendiente), rol de médico y registro profesional en una
+ * sola transacción. Queda a la espera de aprobación del administrador (RF-006).
+ */
+async function registrarMedico({
+  nombres,
+  fechaNacimiento,
+  direccion,
+  cedula,
+  telefono,
+  correo,
+  password,
+  nombreConsultorio,
+  direccionConsultorio,
+  modalidadAtencion,
+  licenciaProfesional,
+}) {
+  const contrasenaHash = await auth.hashPassword(password);
+  return sequelize.transaction(async (transaction) => {
+    const persona = await Persona.create({ nombresCompletos: nombres, fechaNacimiento, cedula, telefono, direccion }, { transaction });
+    const usuario = await Usuario.create({ personaId: persona.id, correo, contrasenaHash, estado: 'pendiente' }, { transaction });
+    const rol = await Rol.porNombre('medico', transaction);
+    await Poseer.create({ usuarioId: usuario.id, rolId: rol.id }, { transaction });
+    const medico = await Medico.create(
+      {
+        id: usuario.id,
+        nombreConsultorio,
+        direccionConsultorio,
+        modalidadAtencion,
+        licenciaProfesional,
+        estadoSolicitud: 'pendiente',
+      },
+      { transaction }
+    );
+    usuario.persona = persona;
+    usuario.medico = medico;
+    return { usuario, medico };
+  });
+}
+
+// RF-003 / RF-006: permite a un médico con subsanación solicitada actualizar su licencia y datos.
+async function actualizarSolicitudMedico(
+  usuario,
+  {
+    nombres,
+    fechaNacimiento,
+    direccion,
+    telefono,
+    password,
+    nombreConsultorio,
+    direccionConsultorio,
+    modalidadAtencion,
+    licenciaProfesional,
+  }
+) {
+  const contrasenaHash = await auth.hashPassword(password);
+  const licenciaAnterior = usuario.medico.licenciaProfesional;
+  await sequelize.transaction(async (transaction) => {
+    await usuario.persona.update({ nombresCompletos: nombres, fechaNacimiento, telefono, direccion }, { transaction });
+    await usuario.update({ contrasenaHash, estado: 'pendiente' }, { transaction });
+    await usuario.medico.update(
+      {
+        nombreConsultorio,
+        direccionConsultorio,
+        modalidadAtencion,
+        licenciaProfesional,
+        estadoSolicitud: 'pendiente',
+        fechaRevision: null,
+        observacionRevision: null,
+        revisadoPor: null,
+      },
+      { transaction }
+    );
+  });
+  return { licenciaAnterior };
+}
+
 // Paciente con cuenta pendiente de verificación, o null.
 async function pacientePendiente(correo) {
   const usuario = await buscarPorCorreo(correo);
@@ -58,6 +135,15 @@ function activarCuenta(usuario, token) {
   });
 }
 
+// RF-014: marca el token como usado y guarda la nueva contraseña.
+async function actualizarContrasena(usuario, token, password) {
+  const contrasenaHash = await auth.hashPassword(password);
+  return sequelize.transaction(async (transaction) => {
+    await token.update({ usado: true }, { transaction });
+    await usuario.update({ contrasenaHash }, { transaction });
+  });
+}
+
 // Usuarios por id para la API interna.
 const buscarVarios = (ids) => Usuario.findAll({ where: { id: { [Op.in]: ids } }, include: INCLUIR_USUARIO });
 
@@ -68,7 +154,10 @@ module.exports = {
   existeCuenta,
   nuevoToken,
   registrarPaciente,
+  registrarMedico,
+  actualizarSolicitudMedico,
   pacientePendiente,
   tokenVigente,
   activarCuenta,
+  actualizarContrasena,
 };

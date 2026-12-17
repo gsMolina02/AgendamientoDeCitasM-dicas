@@ -1,24 +1,23 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { CalendarClock, CalendarDays } from 'lucide-react';
+import { BarChart3, CalendarClock, CalendarDays } from 'lucide-react';
 import PortalRol from '../../components/PortalRol';
-import Pendiente from '../../components/Pendiente';
+import AgendaMedico from './AgendaMedico';
 import HorarioSemanal from './HorarioSemanal';
+import ReportesMedico from './ReportesMedico';
 
 const TABS = [
   { id: 'agenda', path: '/medico', label: 'Agenda', icono: CalendarDays },
   { id: 'horario', path: '/medico/horario', label: 'Mi horario', icono: CalendarClock },
+  { id: 'reportes', path: '/medico/reportes', label: 'Reportes', icono: BarChart3 },
 ];
 
 export default function MedicoPortal() {
   return (
-    <PortalRol tabs={TABS} subtitulo="Consulte su agenda y administre su horario de atención.">
+    <PortalRol tabs={TABS} subtitulo="Consulte su agenda, administre su horario y revise sus reportes de atención.">
       <Routes>
-        {/* RF-005: agenda del día/semana con registro de asistencia (GET /api/calendario/agenda) */}
-        <Route
-          index
-          element={<Pendiente titulo="Agenda" descripcion="Aquí verá sus citas del día y podrá registrar la asistencia. Este módulo está en desarrollo." />}
-        />
+        <Route index element={<AgendaMedico />} />
         <Route path="horario" element={<HorarioSemanal />} />
+        <Route path="reportes" element={<ReportesMedico />} />
         <Route path="*" element={<Navigate to="/medico" replace />} />
       </Routes>
     </PortalRol>

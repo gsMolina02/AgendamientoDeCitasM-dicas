@@ -33,10 +33,18 @@ function validarTelefono(telefono) {
   return typeof telefono === 'string' && /^\d{7,10}$/.test(telefono);
 }
 
-function validarFecha(fecha) {
+function validarFecha(fecha, { edadMinima = 0, edadMaxima = 120, hoy = new Date() } = {}) {
   if (typeof fecha !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return false;
-  const d = new Date(`${fecha}T00:00:00`);
-  return !Number.isNaN(d.getTime()) && d < new Date();
+  const [anio, mes, dia] = fecha.split('-').map(Number);
+  const d = new Date(anio, mes - 1, dia);
+  if (d.getFullYear() !== anio || d.getMonth() !== mes - 1 || d.getDate() !== dia) return false;
+  const limiteHoy = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  if (d >= limiteHoy) return false;
+
+  let edad = limiteHoy.getFullYear() - anio;
+  const antesDeCumple = limiteHoy.getMonth() < mes - 1 || (limiteHoy.getMonth() === mes - 1 && limiteHoy.getDate() < dia);
+  if (antesDeCumple) edad -= 1;
+  return edad >= edadMinima && edad <= edadMaxima;
 }
 
 // RF-014: validación de datos para restablecer contraseña.
@@ -59,7 +67,9 @@ const DECISIONES_MEDICO = ['aprobar', 'subsanar', 'rechazar'];
 function validarRegistroMedico(datos = {}, archivo = null) {
   const errores = {};
   if (!datos.nombres || String(datos.nombres).trim().length < 3) errores.nombres = 'Ingrese sus nombres completos';
-  if (!validarFecha(datos.fechaNacimiento)) errores.fechaNacimiento = 'Fecha de nacimiento inválida';
+  if (!validarFecha(datos.fechaNacimiento, { edadMinima: 22, edadMaxima: 100 })) {
+    errores.fechaNacimiento = 'Ingrese una fecha de nacimiento válida (edad mínima de 22 años para médicos)';
+  }
   if (!validarEmail(datos.email)) errores.email = 'Correo electrónico inválido';
   if (!datos.direccion || String(datos.direccion).trim().length < 5) errores.direccion = 'Ingrese su dirección';
   if (!validarCedula(datos.cedula)) errores.cedula = 'El número de cédula ingresado es inválido';

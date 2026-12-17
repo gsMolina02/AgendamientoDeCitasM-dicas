@@ -14,6 +14,7 @@ x-urls: &urls
   USUARIOS_URL: http://usuarios:4001
   CITAS_URL: http://citas:4002
   NOTIFICACIONES_URL: http://notificaciones:4003
+  REPORTES_URL: http://reportes:4004
 
 x-salud: &salud
   interval: 10s
@@ -60,6 +61,19 @@ services:
       usuarios: { condition: service_healthy }
       notificaciones: { condition: service_healthy }
 
+  reportes:
+    <<: *servicio
+    build: { context: Backend, dockerfile: reportes/Dockerfile }
+    image: citasmed-reportes
+    environment:
+      <<: *urls
+      PUERTO_REPORTES: '4004'
+    depends_on:
+      usuarios: { condition: service_healthy }
+    healthcheck:
+      <<: *salud
+      test: ['CMD-SHELL', 'python -c "import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:4004/health\")" || exit 1']
+
   gateway:
     <<: *servicio
     build: { context: Backend, dockerfile: gateway/Dockerfile }
@@ -73,6 +87,7 @@ services:
       usuarios: { condition: service_healthy }
       citas: { condition: service_healthy }
       notificaciones: { condition: service_healthy }
+      reportes: { condition: service_healthy }
 
   # Base de datos efímera para las pruebas de integración (no la usan los servicios de arriba).
   postgres-pruebas:

@@ -74,9 +74,32 @@ jobs:
           name: frontend-dist
           path: Frontend/dist/
 
+  validar-reportes:
+    name: Reportes (Python) - lint y pruebas
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Backend/reportes
+    steps:
+      - name: Descargar codigo del repositorio
+        uses: actions/checkout@v6
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: Backend/reportes/requirements-dev.txt
+      - name: Instalar dependencias de Python
+        run: pip install -r requirements-dev.txt
+      - name: Analisis estatico con Ruff
+        run: ruff check app tests
+      - name: Pruebas unitarias con pytest
+        run: python -m pytest -v
+
   imagenes-docker:
     name: Docker - construir imagenes de los servicios
-    needs: validar-backend
+    needs: [validar-backend, validar-reportes]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -91,11 +114,13 @@ jobs:
             docker build -f "$servicio/Dockerfile" -t "citasmed-$servicio:ci" \
               --build-arg IMAGEN_NODE=public.ecr.aws/docker/library/node:22-alpine .
           done
+          docker build -f reportes/Dockerfile -t citasmed-reportes:ci \
+            --build-arg IMAGEN_PYTHON=public.ecr.aws/docker/library/python:3.12-slim .
           docker image ls citasmed-*
 
   integracion-postgres:
     name: Integracion - microservicios con PostgreSQL
-    needs: validar-backend
+    needs: [validar-backend, validar-reportes]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -131,10 +156,12 @@ jobs:
       PUERTO_USUARIOS: '4001'
       PUERTO_CITAS: '4002'
       PUERTO_NOTIFICACIONES: '4003'
+      PUERTO_REPORTES: '4004'
       PUERTO_GATEWAY: '4000'
       USUARIOS_URL: http://localhost:4001
       CITAS_URL: http://localhost:4002
       NOTIFICACIONES_URL: http://localhost:4003
+      REPORTES_URL: http://localhost:4004
       API_URL: http://localhost:4000/api
     steps:
       - name: Descargar codigo del repositorio
@@ -145,8 +172,16 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: Backend/package-lock.json
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: Backend/reportes/requirements.txt
       - name: Instalar dependencias
-        run: npm ci
+        run: |
+          npm ci
+          pip install -r reportes/requirements.txt
       - name: Crear la base con el script SQL del modelo
         # psql viene instalado en las imagenes ubuntu-latest de GitHub
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f bd/agendamientoCitas.sql
@@ -154,11 +189,12 @@ jobs:
         run: npm run seed
       - name: Pruebas de integracion de MS1 y de extremo a extremo
         run: node --test --test-reporter=spec usuarios/test/integracion.test.js e2e/sistema.test.js
-      - name: Iniciar los 3 microservicios y el gateway en segundo plano
+      - name: Iniciar los 4 microservicios y el gateway en segundo plano
         run: |
           nohup node usuarios/src/server.js > usuarios.log 2>&1 &
           nohup node notificaciones/src/server.js > notificaciones.log 2>&1 &
           nohup node citas/src/server.js > citas.log 2>&1 &
+          nohup python -m uvicorn app.main:app --app-dir reportes --host 0.0.0.0 --port 4004 > reportes.log 2>&1 &
           nohup node gateway/src/server.js > gateway.log 2>&1 &
       - name: Prueba de humo por el gateway (login, JWT, roles y salud de los servicios)
         run: npm run test:humo
@@ -166,7 +202,7 @@ jobs:
         # Solo si los servicios llegaron a arrancar (si falla antes, el error real queda en su paso)
         if: failure() && hashFiles('Backend/*.log') != ''
         run: |
-          for f in usuarios citas notificaciones gateway; do
+          for f in usuarios citas notificaciones reportes gateway; do
             echo "===== $f ====="
             cat "$f.log" || true
           done

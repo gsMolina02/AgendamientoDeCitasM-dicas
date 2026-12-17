@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  HeartPulse,
   Loader2,
   Lock,
   LogIn,
@@ -19,6 +18,7 @@ import {
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import AuthShell from '../components/AuthShell';
 
 const REGISTRO_INICIAL = {
   nombres: '',
@@ -183,20 +183,9 @@ export default function AuthPortal({ initialMode = 'login' }) {
     : '/recuperar';
 
   return (
-    <section className="flex-1 bg-slate-50 flex flex-col items-center justify-center p-4 sm:p-6 min-h-screen">
-      <div className={`${mode === 'register' ? 'max-w-lg' : 'max-w-md'} w-full transition-all duration-200`}>
-        {/* Marca sobria */}
-        <div className="flex flex-col items-center text-center mb-6">
-          <div className="w-11 h-11 rounded-xl bg-oxford-900 text-clinical-400 flex items-center justify-center shadow-sm mb-3">
-            <HeartPulse className="w-6 h-6" />
-          </div>
-          <span className="font-extrabold text-base tracking-tight text-oxford-900">MedGeneral</span>
-          <span className="text-xs text-slate-500 mt-0.5">Sistema de Gestión de Citas Médicas</span>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
-          <div className="mb-5">
-            <h1 className="text-lg sm:text-xl font-bold text-oxford-900">
+    <AuthShell wide={mode === 'register'}>
+      <div className="mb-5">
+        <h1 className="font-display text-2xl font-semibold text-[#0B2B26] tracking-tight">
               {mode === 'login'
                 ? 'Iniciar sesión'
                 : tipoRegistro === 'medico'
@@ -607,8 +596,6 @@ export default function AuthPortal({ initialMode = 'login' }) {
               )}
             </div>
           )}
-        </div>
-      </div>
-    </section>
+    </AuthShell>
   );
 }

@@ -6,11 +6,51 @@
   body {
     margin: 0;
     min-height: 100vh;
-    background-color: #f8fafc;
-    color: #1e293b;
-    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    background-color: #f4f1ea;
+    background-image:
+      radial-gradient(circle at 8% 0%, rgba(13, 148, 136, 0.1), transparent 36%),
+      radial-gradient(circle at 92% 100%, rgba(244, 63, 94, 0.06), transparent 40%),
+      radial-gradient(rgba(11, 43, 38, 0.045) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 24px 24px;
+    color: #1c242b;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
+}
+
+/* Fondo editorial cálido para pantallas de acceso */
+.auth-editorial-bg {
+  background-color: #efeae0;
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(13, 148, 136, 0.16), transparent 42%),
+    radial-gradient(circle at 88% 82%, rgba(225, 29, 72, 0.08), transparent 40%),
+    radial-gradient(circle at 75% 15%, rgba(217, 119, 6, 0.08), transparent 35%),
+    linear-gradient(to right, rgba(11, 43, 38, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(11, 43, 38, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+}
+
+/* Poster botánico oscuro del Bento */
+.bento-poster-bg {
+  background-color: #0b2b26;
+  background-image:
+    radial-gradient(circle at 85% 15%, rgba(45, 212, 191, 0.28), transparent 46%),
+    radial-gradient(circle at 10% 90%, rgba(13, 148, 136, 0.24), transparent 44%),
+    linear-gradient(145deg, #09231f 0%, #0d352e 55%, #0a2625 100%);
+}
+
+@keyframes ecgPulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.ecg-line {
+  animation: ecgPulse 2.8s ease-in-out infinite;
 }
 
 /* Animación del anillo de tiempo de apartado */

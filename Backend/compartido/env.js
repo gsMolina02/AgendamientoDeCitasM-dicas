@@ -24,6 +24,9 @@ const env = {
     get notificaciones() {
       return process.env.NOTIFICACIONES_URL || 'http://localhost:4003';
     },
+    get reportes() {
+      return process.env.REPORTES_URL || 'http://localhost:4004';
+    },
   },
 };
 
